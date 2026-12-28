@@ -31,7 +31,28 @@
 
   button {
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
+}
+
+/* Hỗ trợ vùng an toàn trên điện thoại tai thỏ / thanh gạt dưới (iPhone / Android) */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.65rem, env(safe-area-inset-top));
+}
+
+/* Ẩn thanh cuộn trên dải chip trượt ngang của Mobile App */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .font-mono-num {

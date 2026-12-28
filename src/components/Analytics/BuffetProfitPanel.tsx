@@ -14,6 +14,7 @@ import { formatNumber, formatPercent, formatVnd } from '../../utils/format';
 
 interface BuffetProfitPanelProps {
   state: StoreState;
+  isMobileLayout?: boolean;
   onSaveClosing: (
     closingCounts: Record<string, number>,
     useQuickPoolB: boolean,
@@ -47,6 +48,7 @@ const POOL_META: { id: BuffetCostPool; title: string; subtitle: string; badgeCls
 
 export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
   state,
+  isMobileLayout = false,
   onSaveClosing,
   onChangeCostingMode,
   onOpenTrayOut,
@@ -188,7 +190,11 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
 
       <div className="p-5 space-y-5">
         {/* Thanh chuyển đổi 2 phương pháp tính lãi Buffet */}
-        <div className="bg-[#F7F5F0] p-1.5 rounded-2xl border border-[#E5E0D7] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        <div
+          className={`bg-[#F7F5F0] p-1.5 rounded-2xl border border-[#E5E0D7] grid ${
+            isMobileLayout ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+          } gap-1.5`}
+        >
           <button
             type="button"
             onClick={() => onChangeCostingMode('tray_issue')}
@@ -220,37 +226,36 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
         </div>
 
         {/* Tóm tắt KPI theo lượt khách */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] p-3.5">
-            <div className="text-[11px] font-semibold text-[#665E55]">Tổng khách / Quy đổi NL</div>
-            <div className="text-xl font-extrabold text-[#1E1B18] tabular-nums mt-0.5">
-              {profit.totalPax} khách{' '}
-              <span className="text-[13px] font-semibold text-[#665E55]">({profit.totalEquivalentPax} eq)</span>
+        <div className={`grid grid-cols-2 ${isMobileLayout ? 'gap-2.5' : 'lg:grid-cols-4 gap-3'}`}>
+          <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] p-3">
+            <div className="text-[11px] font-semibold text-[#665E55]">Khách / Quy đổi</div>
+            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-extrabold text-[#1E1B18] tabular-nums mt-0.5`}>
+              {profit.totalPax} <span className="text-[11.5px] font-semibold text-[#665E55]">({profit.totalEquivalentPax} eq)</span>
             </div>
           </div>
-          <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] p-3.5">
+          <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] p-3">
             <div className="text-[11px] font-semibold text-[#665E55]">
-              {costingMode === 'tray_issue' ? 'Giá vốn xuất quầy / eq' : 'Giá vốn thực / eq'}
+              {costingMode === 'tray_issue' ? 'Vốn xuất quầy / eq' : 'Vốn thực / eq'}
             </div>
-            <div className="text-xl font-extrabold text-[#D95D39] tabular-nums mt-0.5">
+            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-extrabold text-[#D95D39] tabular-nums mt-0.5`}>
               {formatVnd(profit.actualCostPerPax)}
             </div>
             {costingMode === 'tray_issue' && (
-              <div className="text-[10.5px] text-[#8C8276] mt-0.5">
-                Từ {profit.trayOutPackCount} bịch/gói quét xuất hôm nay
+              <div className="text-[10px] text-[#8C8276] mt-0.5">
+                {profit.trayOutPackCount} bịch/gói hôm nay
               </div>
             )}
           </div>
-          <div className="rounded-xl bg-[#E6F4EE] border border-[#1F7A5A]/25 p-3.5">
-            <div className="text-[11px] font-semibold text-[#1F7A5A]">Lãi gộp vé / khách quy đổi</div>
-            <div className="text-xl font-extrabold text-[#1F7A5A] tabular-nums mt-0.5">
+          <div className="rounded-xl bg-[#E6F4EE] border border-[#1F7A5A]/25 p-3">
+            <div className="text-[11px] font-semibold text-[#1F7A5A]">Lãi gộp vé / eq</div>
+            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-extrabold text-[#1F7A5A] tabular-nums mt-0.5`}>
               {formatVnd(profit.grossProfitPerPax)}
             </div>
           </div>
-          <div className="rounded-xl bg-[#1E1B18] text-white p-3.5">
-            <div className="text-[11px] font-semibold text-[#C8C0B4]">Lãi ròng thực (sau CP cố định)</div>
+          <div className="rounded-xl bg-[#1E1B18] text-white p-3">
+            <div className="text-[11px] font-semibold text-[#C8C0B4]">Lãi ròng (sau CP cố định)</div>
             <div
-              className={`text-xl font-extrabold tabular-nums mt-0.5 ${
+              className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-extrabold tabular-nums mt-0.5 ${
                 profit.netProfitAfterFixed >= 0 ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
               }`}
             >

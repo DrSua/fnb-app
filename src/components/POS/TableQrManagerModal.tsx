@@ -20,9 +20,15 @@ export const TableQrManagerModal: React.FC<TableQrManagerModalProps> = ({
   onPreviewCustomer,
   onClose,
 }) => {
-  const [baseUrl, setBaseUrl] = useState<string>(() =>
-    typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:5173'
-  );
+  const [baseUrl, setBaseUrl] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'http://127.0.0.1:5173';
+    const host = window.location.hostname;
+    const port = window.location.port || '5173';
+    if ((host === 'localhost' || host === '127.0.0.1') && typeof __LAN_IP__ !== 'undefined' && __LAN_IP__) {
+      return `${window.location.protocol}//${__LAN_IP__}:${port}`;
+    }
+    return window.location.origin;
+  });
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 

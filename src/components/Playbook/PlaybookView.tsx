@@ -7,10 +7,11 @@ import { formatCompactVnd, formatPercent, formatVnd } from '../../utils/format';
 
 interface PlaybookViewProps {
   activeModel: BusinessModelMeta;
+  isMobileLayout?: boolean;
   onSwitchModel: (modelId: BusinessModelId) => void;
 }
 
-export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitchModel }) => {
+export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobileLayout = false, onSwitchModel }) => {
   const [fixedCost, setFixedCost] = useState(45_000_000);
   const [avgOrderValue, setAvgOrderValue] = useState(activeModel.id === 'buffet' ? 520_000 : activeModel.id === 'hotpot_bbq' ? 360_000 : 65_000);
   const [foodCostPct, setFoodCostPct] = useState(activeModel.targetFoodCost);
@@ -45,7 +46,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitc
   return (
     <div className="space-y-5">
       {/* Banner tóm tắt phương pháp đang áp dụng */}
-      <div className="rounded-2xl bg-[#1E1B18] text-white p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className={`rounded-2xl bg-[#1E1B18] text-white ${isMobileLayout ? 'p-4' : 'p-6'} flex flex-col ${isMobileLayout ? '' : 'md:flex-row md:items-center'} justify-between gap-4`}>
         <div className="space-y-1.5 max-w-3xl">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/25 text-[#FFB49A] text-[11px] font-bold">
             Phương pháp đang áp dụng: {activeModel.emoji} {activeModel.shortName}
@@ -63,7 +64,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitc
       </div>
 
       {/* Điểm thất thoát & lời khuyên chuyên gia cho mô hình đang chọn */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className={`grid grid-cols-1 ${isMobileLayout ? '' : 'md:grid-cols-2'} gap-3.5`}>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5">
           <h3 className="font-bold text-[15px] text-[#C93B3B] mb-2.5">
             3 điểm dễ thất thoát nhất của {activeModel.shortName}
@@ -109,8 +110,8 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitc
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className={`grid grid-cols-1 ${isMobileLayout ? '' : 'lg:grid-cols-12'} gap-4`}>
+          <div className={`${isMobileLayout ? '' : 'lg:col-span-7'} grid grid-cols-1 ${isMobileLayout ? '' : 'sm:grid-cols-2'} gap-3.5`}>
             <label className="space-y-1 text-[12.5px]">
               <div className="flex justify-between">
                 <span className="font-semibold text-[#1E1B18]">Chi phí cố định / tháng</span>
@@ -217,7 +218,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitc
             </label>
           </div>
 
-          <div className="lg:col-span-5 rounded-2xl bg-[#F7F5F0] border border-[#E5E0D7] p-4 flex flex-col justify-between space-y-3">
+          <div className={`${isMobileLayout ? '' : 'lg:col-span-5'} rounded-2xl bg-[#F7F5F0] border border-[#E5E0D7] p-4 flex flex-col justify-between space-y-3`}>
             {result.isFeasible ? (
               <>
                 <div className="grid grid-cols-2 gap-3">
@@ -333,11 +334,11 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitc
       </div>
 
       {/* So sánh 2 phương pháp tính lãi Buffet Tự Chọn */}
-      <div className="bg-white rounded-2xl border-2 border-[#D95D39]/25 p-5 space-y-3">
-        <h3 className="font-bold text-[15.5px] text-[#1E1B18]">
+      <div className="bg-white rounded-2xl border-2 border-[#D95D39]/25 p-4 space-y-3">
+        <h3 className="font-bold text-[15px] text-[#1E1B18]">
           2 phương pháp tính lợi nhuận Buffet Tự Chọn (Nhanh — Chuẩn — Ít nhân sự)
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[12.5px]">
+        <div className={`grid grid-cols-1 ${isMobileLayout ? '' : 'md:grid-cols-2'} gap-3 text-[12.5px]`}>
           <div className="p-4 rounded-xl bg-[#FDEEE9] border border-[#D95D39]/30 space-y-1.5">
             <div className="font-extrabold text-[#D95D39]">Cách 1 (Quán nhỏ — Viên chiên 69K / Lẩu viên 79K)</div>
             <p className="text-[#1E1B18]">
@@ -366,7 +367,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitc
       </div>
 
       {/* Kiến trúc Miễn phí 0đ & Lộ trình Thương mại hóa */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className={`grid grid-cols-1 ${isMobileLayout ? '' : 'md:grid-cols-3'} gap-3.5`}>
         <div className="bg-white rounded-2xl border border-[#1F7A5A]/40 p-5 space-y-2.5">
           <div className="w-10 h-10 rounded-xl bg-[#E6F4EE] text-[#1F7A5A] flex items-center justify-center">
             <ShieldCheck className="w-5 h-5" />

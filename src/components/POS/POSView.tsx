@@ -14,6 +14,7 @@ import {
   Trash2,
   Users,
   Utensils,
+  X,
 } from 'lucide-react';
 import {
   BuffetTierId,
@@ -52,6 +53,7 @@ interface POSViewProps {
   state: StoreState;
   model: BusinessModelMeta;
   qrRequests: QrOrderRequest[];
+  isMobileLayout?: boolean;
   onSaveTableCart: (
     tableId: string,
     cart: CartItem[],
@@ -82,6 +84,7 @@ export const POSView: React.FC<POSViewProps> = ({
   state,
   model,
   qrRequests,
+  isMobileLayout = false,
   onSaveTableCart,
   onCompleteOrder,
   onAcceptQrRequest,
@@ -111,6 +114,7 @@ export const POSView: React.FC<POSViewProps> = ({
   const [qrRequestsOpen, setQrRequestsOpen] = useState<boolean>(false);
   const [previewQrTableId, setPreviewQrTableId] = useState<string | null>(null);
   const [previewOrderCode, setPreviewOrderCode] = useState<string>('');
+  const [mobileCartOpen, setMobileCartOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const pendingQrCount = useMemo(
@@ -409,13 +413,258 @@ export const POSView: React.FC<POSViewProps> = ({
     return 'text-[#C93B3B] bg-[#FDEAEA]';
   };
 
+  const totalCartItems = cart.reduce((s, l) => s + l.quantity, 0);
+
+  const renderCartInner = (onCloseSheet?: () => void) => (
+    <>
+      <div className="px-4 py-3.5 bg-[#1E1B18] text-white flex items-center justify-between gap-2 shrink-0">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 font-bold text-[14.5px]">
+            <ShoppingCart className="w-4 h-4 text-[#FF8A65]" />
+            <span className="truncate">
+              {activeTable ? `${activeTable.name}` : `Đơn ${activeChannel.name}`}
+            </span>
+          </div>
+          <div className="text-[11px] text-[#C8C0B4] mt-0.5">
+            {isBuffet
+              ? `Buffet ${buffetTiers.find((t) => t.id === activeBuffetTier)?.shortName || ''} • ${adultPax} NL, ${childPax} TE`
+              : activeChannel.orderType === 'takeaway'
+              ? 'Tự động cộng bao bì mang đi'
+              : activeChannel.orderType === 'delivery'
+              ? `Kênh giao hàng • Phí sàn ${activeChannel.commissionPercent}%`
+              : 'Phục vụ tại quán'}
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          {cart.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setCart([]);
+                setDiscountAmount(0);
+              }}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-[#C8C0B4] hover:text-white"
+              title="Xóa hết giỏ hàng"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+          {onCloseSheet && (
+            <button
+              type="button"
+              onClick={onCloseSheet}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-white"
+              aria-label="Đóng giỏ hàng"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {hasTables && !isBuffet && (
+        <div className="px-4 py-2.5 bg-[#F7F5F0] border-b border-[#E5E0D7] flex items-center justify-between shrink-0">
+          <span className="text-[12px] font-semibold text-[#1E1B18] inline-flex items-center gap-1.5">
+            <Users className="w-4 h-4 text-[#D95D39]" /> Số khách (Pax)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPax((p) => Math.max(1, p - 1))}
+              className="w-7 h-7 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center font-bold hover:bg-[#EFECE6]"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <span className="w-6 text-center font-extrabold text-[13.5px] tabular-nums">{pax}</span>
+            <button
+              type="button"
+              onClick={() => setPax((p) => p + 1)}
+              className="w-7 h-7 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center font-bold hover:bg-[#EFECE6]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 min-h-[140px]">
+        {cart.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center py-8 text-[#8C8276]">
+            <ShoppingCart className="w-9 h-9 mb-2 opacity-40" />
+            <div className="text-[13px] font-semibold">Giỏ hàng đang trống</div>
+            <div className="text-[11.5px] mt-0.5">
+              {hasTables && subMode === 'tables'
+                ? 'Chọn một bàn để mở đơn'
+                : 'Bấm vào món hoặc vé để thêm vào đơn'}
+            </div>
+          </div>
+        ) : (
+          cart.map((line) => (
+            <div
+              key={line.lineId}
+              className="p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] flex flex-col gap-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-bold text-[13px] text-[#1E1B18] leading-snug">
+                    {line.name}
+                    {line.sizeLabel ? ` (${line.sizeLabel})` : ''}
+                  </div>
+                  {(line.sugarLevel || line.iceLevel || line.selectedToppings.length > 0 || line.note) && (
+                    <div className="text-[11px] text-[#665E55] mt-0.5">
+                      {line.sugarLevel && `Đường ${line.sugarLevel}`}
+                      {line.iceLevel && ` • Đá ${line.iceLevel}`}
+                      {line.selectedToppings.length > 0 &&
+                        ` • +${line.selectedToppings.map((t) => t.name).join(', ')}`}
+                      {line.note && ` • ${line.note}`}
+                    </div>
+                  )}
+                </div>
+                <div className="font-extrabold text-[13px] text-[#1E1B18] tabular-nums shrink-0">
+                  {line.unitPrice === 0 ? '0đ' : formatVnd(line.unitPrice * line.quantity)}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-[#8C8276] tabular-nums">
+                  {line.unitPrice === 0 ? 'Trong gói vé' : `${formatVnd(line.unitPrice)}/phần`}
+                  {showCostInfo && line.unitCogs > 0 && ` • Vốn ${formatVnd(line.unitCogs)}`}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => updateLineQty(line.lineId, -1)}
+                    className="w-8 h-8 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center hover:bg-[#FDEAEA] hover:text-[#C93B3B]"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="w-6 text-center font-bold text-[13px] tabular-nums">{line.quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => updateLineQty(line.lineId, 1)}
+                    className="w-8 h-8 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center hover:bg-[#E6F4EE] hover:text-[#1F7A5A]"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="p-4 border-t border-[#E5E0D7] bg-[#FAF8F5] space-y-2.5 shrink-0 pb-safe">
+        <div className="flex items-center justify-between text-[12.5px]">
+          <span className="text-[#665E55]">Tạm tính</span>
+          <span className="font-semibold tabular-nums">{formatVnd(financials.subtotal)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-[12.5px]">
+          <span className="text-[#665E55]">Giảm giá (đ)</span>
+          <input
+            type="number"
+            min={0}
+            max={financials.subtotal}
+            step={5000}
+            value={discountAmount}
+            onChange={(e) => setDiscountAmount(Math.max(0, Number(e.target.value) || 0))}
+            className="w-28 px-2.5 py-1 rounded-lg border border-[#E5E0D7] bg-white text-right text-[12.5px] font-semibold tabular-nums"
+          />
+        </div>
+
+        {financials.commissionAmount > 0 && (
+          <div className="flex items-center justify-between text-[12px] text-[#C93B3B]">
+            <span>Phí sàn {activeChannel.name} ({financials.commissionPercent}%)</span>
+            <span className="font-semibold tabular-nums">−{formatVnd(financials.commissionAmount)}</span>
+          </div>
+        )}
+
+        {showCostInfo && cart.length > 0 && (
+          <div className="p-2.5 rounded-xl bg-white border border-[#E5E0D7] space-y-1 text-[11.5px]">
+            <div className="flex justify-between">
+              <span className="text-[#665E55]">
+                {isBuffet ? 'Vốn dự toán hạng vé' : 'Giá vốn (COGS)'}
+              </span>
+              <span className="font-semibold tabular-nums">
+                {formatVnd(financials.totalCogs)} ({formatPercent(financials.foodCostPercent)})
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#665E55] font-semibold">
+                {financials.commissionAmount > 0 ? 'Lãi ròng sau phí sàn' : 'Lãi gộp ước tính'}
+              </span>
+              <span
+                className={`font-extrabold tabular-nums ${
+                  financials.netContribution >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'
+                }`}
+              >
+                {formatVnd(financials.netContribution)} ({formatPercent(financials.netMarginPercent)})
+              </span>
+            </div>
+            {isBuffet && (
+              <div className="text-[10px] text-[#8C8276] pt-0.5 leading-snug">
+                {state.buffetCostingMode === 'tray_issue'
+                  ? '* Lãi thực tế ngày tính theo tổng bịch quét xuất ra quầy trong Báo cáo.'
+                  : '* Lãi thực tế 100% tính khi chốt cân cuối ca trong Báo cáo & Lãi lỗ.'}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between pt-1.5 border-t border-[#E5E0D7]">
+          <span className="font-bold text-[14px] text-[#1E1B18]">Tổng thanh toán</span>
+          <span className="font-extrabold text-xl text-[#D95D39] tabular-nums">
+            {formatVnd(financials.finalTotal)}
+          </span>
+        </div>
+
+        <div className="flex gap-2 pt-1">
+          {activeTable && (
+            <button
+              type="button"
+              onClick={() => {
+                handleSaveToTable();
+                onCloseSheet?.();
+              }}
+              className="px-3.5 py-3 rounded-xl border border-[#1E1B18] text-[#1E1B18] hover:bg-[#1E1B18] hover:text-white text-[12.5px] font-bold transition-colors shrink-0"
+            >
+              Lưu bàn
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={cart.length === 0}
+            onClick={() => {
+              onCloseSheet?.();
+              openCheckout();
+            }}
+            className="flex-1 py-3 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] disabled:bg-[#C8C0B4] disabled:cursor-not-allowed text-white font-bold text-[14px] transition-colors shadow-lg shadow-[#D95D39]/20"
+          >
+            Thanh toán — {formatVnd(financials.finalTotal)}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+
   return (
-    <div className="flex flex-col min-[960px]:flex-row gap-4 h-full min-h-[calc(100vh-110px)]">
+    <div
+      className={
+        isMobileLayout
+          ? 'flex flex-col gap-3 pb-20'
+          : 'flex flex-col min-[960px]:flex-row gap-4 h-full min-h-[calc(100vh-110px)]'
+      }
+    >
       {/* Cột trái: Sơ đồ bàn hoặc Thực đơn */}
-      <div className="flex-1 flex flex-col min-w-0 space-y-3">
+      <div className="flex-1 flex flex-col min-w-0 space-y-2.5">
         {/* Thanh điều khiển kênh bán, QR gọi món & chế độ xem */}
-        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className={`bg-white rounded-2xl border border-[#E5E0D7] ${
+            isMobileLayout
+              ? 'p-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar'
+              : 'p-3 flex flex-wrap items-center justify-between gap-2.5'
+          }`}
+        >
+          <div className={isMobileLayout ? 'flex items-center gap-1.5 shrink-0' : 'flex flex-wrap items-center gap-1.5'}>
             {hasTables && (
               <div className="inline-flex items-center bg-[#F7F5F0] p-1 rounded-xl border border-[#E5E0D7] mr-1 shrink-0">
                 <button
@@ -467,7 +716,7 @@ export const POSView: React.FC<POSViewProps> = ({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={isMobileLayout ? 'flex items-center gap-1.5 shrink-0' : 'flex flex-wrap items-center gap-2'}>
             {/* Nút quét xuất bịch tủ đông ra quầy nhanh (chỉ hiện cho Buffet Tự Chọn) */}
             {isBuffet && (
               <button
@@ -548,7 +797,7 @@ export const POSView: React.FC<POSViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+            <div className={isMobileLayout ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3'}>
               {state.tables.map((tbl) => {
                 const occupied = tbl.status === 'occupied';
                 const elapsed = occupied ? minutesSince(tbl.openedAt) : 0;
@@ -743,7 +992,7 @@ export const POSView: React.FC<POSViewProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 overflow-y-auto pr-0.5">
+              <div className={isMobileLayout ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 overflow-y-auto pr-0.5'}>
                 {filteredItems.map((item) => {
                   const bd = calcItemCostBreakdown(item, ingredientsMap, {
                     orderType: activeChannel.orderType,
@@ -833,220 +1082,53 @@ export const POSView: React.FC<POSViewProps> = ({
         )}
       </div>
 
-      {/* Cột phải: Giỏ hàng / Bill đang chọn */}
-      <aside className="w-full min-[960px]:w-[320px] xl:w-[356px] shrink-0 bg-white rounded-2xl border border-[#E5E0D7] flex flex-col overflow-hidden min-[960px]:sticky min-[960px]:top-[76px] min-[960px]:max-h-[calc(100vh-96px)]">
-        <div className="px-4 py-3.5 bg-[#1E1B18] text-white flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 font-bold text-[14.5px]">
-              <ShoppingCart className="w-4 h-4 text-[#FF8A65]" />
-              <span className="truncate">
-                {activeTable ? `${activeTable.name}` : `Đơn ${activeChannel.name}`}
+      {/* Cột phải Desktop: Giỏ hàng cố định bên cạnh */}
+      {!isMobileLayout && (
+        <aside className="w-full min-[960px]:w-[320px] xl:w-[356px] shrink-0 bg-white rounded-2xl border border-[#E5E0D7] flex flex-col overflow-hidden min-[960px]:sticky min-[960px]:top-[76px] min-[960px]:max-h-[calc(100vh-96px)]">
+          {renderCartInner()}
+        </aside>
+      )}
+
+      {/* Thanh giỏ hàng nổi cho giao diện Mobile App */}
+      {isMobileLayout && (cart.length > 0 || activeTable) && (
+        <div className="sticky bottom-2 z-30 pt-1">
+          <button
+            type="button"
+            onClick={() => setMobileCartOpen(true)}
+            className="w-full rounded-2xl bg-[#1E1B18] text-white px-4 py-3 shadow-2xl border border-white/10 flex items-center justify-between gap-3 active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-[#D95D39] text-white font-extrabold text-[13px] flex items-center justify-center tabular-nums shrink-0">
+                {totalCartItems}
               </span>
+              <div className="text-left min-w-0">
+                <div className="text-[12.5px] font-bold truncate">
+                  {activeTable ? activeTable.name : activeChannel.name}
+                </div>
+                <div className="text-[10.5px] text-[#C8C0B4]">Chạm để xem &amp; thanh toán</div>
+              </div>
             </div>
-            <div className="text-[11px] text-[#C8C0B4] mt-0.5">
-              {isBuffet
-                ? `Buffet ${buffetTiers.find((t) => t.id === activeBuffetTier)?.shortName || ''} • ${adultPax} NL, ${childPax} TE`
-                : activeChannel.orderType === 'takeaway'
-                ? 'Tự động cộng bao bì mang đi'
-                : activeChannel.orderType === 'delivery'
-                ? `Kênh giao hàng • Phí sàn ${activeChannel.commissionPercent}%`
-                : 'Phục vụ tại quán'}
+            <div className="font-extrabold text-[15px] text-[#FFB49A] tabular-nums shrink-0">
+              {formatVnd(financials.finalTotal)} →
             </div>
-          </div>
-          {cart.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setCart([]);
-                setDiscountAmount(0);
-              }}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-[#C8C0B4] hover:text-white"
-              title="Xóa hết giỏ hàng"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          )}
+          </button>
         </div>
+      )}
 
-        {/* Bộ đếm số khách (Pax) */}
-        {hasTables && !isBuffet && (
-          <div className="px-4 py-2.5 bg-[#F7F5F0] border-b border-[#E5E0D7] flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-[#1E1B18] inline-flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-[#D95D39]" /> Số khách (Pax)
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPax((p) => Math.max(1, p - 1))}
-                className="w-7 h-7 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center font-bold hover:bg-[#EFECE6]"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="w-6 text-center font-extrabold text-[13.5px] tabular-nums">{pax}</span>
-              <button
-                type="button"
-                onClick={() => setPax((p) => p + 1)}
-                className="w-7 h-7 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center font-bold hover:bg-[#EFECE6]"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Danh sách món */}
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 min-h-[160px]">
-          {cart.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center py-8 text-[#8C8276]">
-              <ShoppingCart className="w-9 h-9 mb-2 opacity-40" />
-              <div className="text-[13px] font-semibold">Giỏ hàng đang trống</div>
-              <div className="text-[11.5px] mt-0.5">
-                {hasTables && subMode === 'tables'
-                  ? 'Chọn một bàn ở bên trái để mở đơn'
-                  : 'Bấm vào món hoặc vé ở bên trái để thêm vào đơn'}
-              </div>
-            </div>
-          ) : (
-            cart.map((line) => (
-              <div
-                key={line.lineId}
-                className="p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] flex flex-col gap-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold text-[13px] text-[#1E1B18] leading-snug">
-                      {line.name}
-                      {line.sizeLabel ? ` (${line.sizeLabel})` : ''}
-                    </div>
-                    {(line.sugarLevel || line.iceLevel || line.selectedToppings.length > 0 || line.note) && (
-                      <div className="text-[11px] text-[#665E55] mt-0.5">
-                        {line.sugarLevel && `Đường ${line.sugarLevel}`}
-                        {line.iceLevel && ` • Đá ${line.iceLevel}`}
-                        {line.selectedToppings.length > 0 &&
-                          ` • +${line.selectedToppings.map((t) => t.name).join(', ')}`}
-                        {line.note && ` • ${line.note}`}
-                      </div>
-                    )}
-                  </div>
-                  <div className="font-extrabold text-[13px] text-[#1E1B18] tabular-nums shrink-0">
-                    {line.unitPrice === 0 ? '0đ' : formatVnd(line.unitPrice * line.quantity)}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-[#8C8276] tabular-nums">
-                    {line.unitPrice === 0 ? 'Trong gói vé' : `${formatVnd(line.unitPrice)}/phần`}
-                    {showCostInfo && line.unitCogs > 0 && ` • Vốn ${formatVnd(line.unitCogs)}`}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => updateLineQty(line.lineId, -1)}
-                      className="w-7 h-7 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center hover:bg-[#FDEAEA] hover:text-[#C93B3B]"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="w-6 text-center font-bold text-[13px] tabular-nums">{line.quantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => updateLineQty(line.lineId, 1)}
-                      className="w-7 h-7 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center hover:bg-[#E6F4EE] hover:text-[#1F7A5A]"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Tổng tiền */}
-        <div className="p-4 border-t border-[#E5E0D7] bg-[#FAF8F5] space-y-2.5">
-          <div className="flex items-center justify-between text-[12.5px]">
-            <span className="text-[#665E55]">Tạm tính</span>
-            <span className="font-semibold tabular-nums">{formatVnd(financials.subtotal)}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2 text-[12.5px]">
-            <span className="text-[#665E55]">Giảm giá (đ)</span>
-            <input
-              type="number"
-              min={0}
-              max={financials.subtotal}
-              step={5000}
-              value={discountAmount}
-              onChange={(e) => setDiscountAmount(Math.max(0, Number(e.target.value) || 0))}
-              className="w-28 px-2.5 py-1 rounded-lg border border-[#E5E0D7] bg-white text-right text-[12.5px] font-semibold tabular-nums"
-            />
-          </div>
-
-          {financials.commissionAmount > 0 && (
-            <div className="flex items-center justify-between text-[12px] text-[#C93B3B]">
-              <span>Phí sàn {activeChannel.name} ({financials.commissionPercent}%)</span>
-              <span className="font-semibold tabular-nums">−{formatVnd(financials.commissionAmount)}</span>
-            </div>
-          )}
-
-          {showCostInfo && cart.length > 0 && (
-            <div className="p-2.5 rounded-xl bg-white border border-[#E5E0D7] space-y-1 text-[11.5px]">
-              <div className="flex justify-between">
-                <span className="text-[#665E55]">
-                  {isBuffet ? 'Vốn dự toán hạng vé' : 'Giá vốn (COGS)'}
-                </span>
-                <span className="font-semibold tabular-nums">
-                  {formatVnd(financials.totalCogs)} ({formatPercent(financials.foodCostPercent)})
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#665E55] font-semibold">
-                  {financials.commissionAmount > 0 ? 'Lãi ròng sau phí sàn' : 'Lãi gộp ước tính'}
-                </span>
-                <span
-                  className={`font-extrabold tabular-nums ${
-                    financials.netContribution >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'
-                  }`}
-                >
-                  {formatVnd(financials.netContribution)} ({formatPercent(financials.netMarginPercent)})
-                </span>
-              </div>
-              {isBuffet && (
-                <div className="text-[10px] text-[#8C8276] pt-0.5 leading-snug">
-                  {state.buffetCostingMode === 'tray_issue'
-                    ? '* Lãi thực tế ngày tính theo tổng bịch quét xuất ra quầy trong Báo cáo.'
-                    : '* Lãi thực tế 100% tính khi chốt cân cuối ca trong Báo cáo & Lãi lỗ.'}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="flex items-center justify-between pt-1.5 border-t border-[#E5E0D7]">
-            <span className="font-bold text-[14px] text-[#1E1B18]">Tổng thanh toán</span>
-            <span className="font-extrabold text-xl text-[#D95D39] tabular-nums">
-              {formatVnd(financials.finalTotal)}
-            </span>
-          </div>
-
-          <div className="flex gap-2 pt-1">
-            {activeTable && (
-              <button
-                type="button"
-                onClick={handleSaveToTable}
-                className="px-3.5 py-3 rounded-xl border border-[#1E1B18] text-[#1E1B18] hover:bg-[#1E1B18] hover:text-white text-[12.5px] font-bold transition-colors shrink-0"
-              >
-                Lưu bàn
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={cart.length === 0}
-              onClick={openCheckout}
-              className="flex-1 py-3 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] disabled:bg-[#C8C0B4] disabled:cursor-not-allowed text-white font-bold text-[14px] transition-colors shadow-lg shadow-[#D95D39]/20"
-            >
-              Thanh toán — {formatVnd(financials.finalTotal)}
-            </button>
+      {/* Sheet giỏ hàng trượt lên trên Mobile App */}
+      {isMobileLayout && mobileCartOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center"
+          onClick={() => setMobileCartOpen(false)}
+        >
+          <div
+            className="w-full max-w-[440px] max-h-[86vh] bg-white rounded-t-3xl overflow-hidden flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {renderCartInner(() => setMobileCartOpen(false))}
           </div>
         </div>
-      </aside>
+      )}
 
       {toast && (
         <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B18] text-white px-5 py-2.5 rounded-full shadow-xl text-[13px] font-semibold">

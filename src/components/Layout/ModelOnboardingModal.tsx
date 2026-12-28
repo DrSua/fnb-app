@@ -7,6 +7,7 @@ interface ModelOnboardingModalProps {
   open: boolean;
   currentModelId: BusinessModelId;
   allowClose: boolean;
+  isMobileLayout?: boolean;
   onSelectModel: (modelId: BusinessModelId, blank?: boolean) => void;
   onClose: () => void;
 }
@@ -15,27 +16,34 @@ export const ModelOnboardingModal: React.FC<ModelOnboardingModalProps> = ({
   open,
   currentModelId,
   allowClose,
+  isMobileLayout = false,
   onSelectModel,
   onClose,
 }) => {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-[#F7F5F0] w-full max-w-5xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto max-h-[94vh] flex flex-col">
+    <div className="fixed inset-0 z-[65] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto">
+      <div
+        className={`bg-[#F7F5F0] w-full ${
+          isMobileLayout ? 'max-w-[430px] max-h-[92vh]' : 'max-w-5xl max-h-[94vh]'
+        } rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto flex flex-col`}
+      >
         {/* Header */}
-        <div className="bg-[#1E1B18] text-white px-6 py-5 flex items-start justify-between gap-4 shrink-0">
+        <div className={`bg-[#1E1B18] text-white ${isMobileLayout ? 'px-4 py-3.5' : 'px-6 py-5'} flex items-start justify-between gap-3 shrink-0`}>
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/25 border border-[#D95D39]/50 text-[#FFB49A] text-[11px] font-semibold mb-2">
-              <Sparkles className="w-3.5 h-3.5" />
-              Chọn mô hình kinh doanh F&amp;B
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/25 border border-[#D95D39]/50 text-[#FFB49A] text-[10.5px] font-semibold mb-1.5">
+              <Sparkles className="w-3 h-3" />
+              Chọn mô hình kinh doanh ({BUSINESS_MODELS.length} mô hình)
             </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              F&amp;B App tự động tối ưu quy trình &amp; cách tính giá vốn theo mô hình
+            <h2 className={`${isMobileLayout ? 'text-[16px]' : 'text-xl sm:text-2xl'} font-extrabold tracking-tight leading-snug`}>
+              F&amp;B App tự tối ưu giao diện &amp; giá vốn theo mô hình
             </h2>
-            <p className="text-[13px] text-[#C8C0B4] mt-1">
-              Mỗi mô hình được nạp sẵn công thức định lượng (BOM), đơn vị quy đổi, cảnh báo hao hụt và dữ liệu mẫu sát thực tế Việt Nam.
-            </p>
+            {!isMobileLayout && (
+              <p className="text-[13px] text-[#C8C0B4] mt-1">
+                Mỗi mô hình được nạp sẵn công thức định lượng (BOM), đơn vị quy đổi, cảnh báo hao hụt và dữ liệu mẫu sát thực tế Việt Nam.
+              </p>
+            )}
           </div>
           {allowClose && (
             <button
@@ -48,8 +56,12 @@ export const ModelOnboardingModal: React.FC<ModelOnboardingModalProps> = ({
           )}
         </div>
 
-        {/* Lưới 9 mô hình */}
-        <div className="p-5 sm:p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {/* Lưới 10 mô hình */}
+        <div
+          className={`${
+            isMobileLayout ? 'p-3.5 grid-cols-1 gap-2.5' : 'p-5 sm:p-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5'
+          } overflow-y-auto grid`}
+        >
           {BUSINESS_MODELS.map((m) => {
             const isSelected = m.id === currentModelId;
             return (

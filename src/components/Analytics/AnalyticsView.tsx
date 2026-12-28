@@ -16,6 +16,7 @@ import { BuffetProfitPanel } from './BuffetProfitPanel';
 interface AnalyticsViewProps {
   state: StoreState;
   model: BusinessModelMeta;
+  isMobileLayout?: boolean;
   onReprintOrder: (order: Order) => void;
   onVoidOrder: (orderId: string) => void;
   onSaveBuffetClosing: (
@@ -38,6 +39,7 @@ const QUADRANT_META: Record<MenuQuadrant, { label: string; desc: string; cls: st
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   state,
   model,
+  isMobileLayout = false,
   onReprintOrder,
   onVoidOrder,
   onSaveBuffetClosing,
@@ -133,6 +135,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {isBuffetModel(model.id) && (
         <BuffetProfitPanel
           state={state}
+          isMobileLayout={isMobileLayout}
           onSaveClosing={onSaveBuffetClosing}
           onChangeCostingMode={onChangeBuffetCostingMode}
           onOpenTrayOut={onOpenTrayOut}
@@ -141,7 +144,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       )}
 
       {/* 5 thẻ KPI chính */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className={`grid grid-cols-2 ${isMobileLayout ? 'gap-2.5' : 'lg:grid-cols-5 gap-3'}`}>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
           <div className="text-[11.5px] font-semibold text-[#665E55]">Doanh thu thuần</div>
           <div className="text-xl font-extrabold text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.revenue)}</div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Settings } from 'lucide-react';
+import { Monitor, RefreshCw, Settings, Smartphone } from 'lucide-react';
 import {
   AppTab,
   BuffetCostingMode,
@@ -43,6 +43,22 @@ import { ReceiptPrintModal } from './components/POS/ReceiptPrintModal';
 import { CustomerQrOrderView } from './components/POS/CustomerQrOrderView';
 import { BatchStockInLine } from './components/Inventory/BarcodeStockInModal';
 import { BarcodeTrayOutModal } from './components/Inventory/BarcodeTrayOutModal';
+import { MobileConnectModal } from './components/Layout/MobileConnectModal';
+
+const VIEW_MODE_KEY = 'fnb_app_view_mode';
+
+function useIsNarrowViewport(): boolean {
+  const [narrow, setNarrow] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const handler = (e: MediaQueryListEvent) => setNarrow(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return narrow;
+}
 
 export function App() {
   // Chế độ giao diện điện thoại cho khách quét QR tại bàn (?qr_order=1&model=...&table=...)
@@ -76,6 +92,30 @@ function PosApplication() {
   const [qrRequests, setQrRequests] = useState<QrOrderRequest[]>(() =>
     loadQrRequests(initialActiveModel ?? 'buffet')
   );
+  const isNarrowViewport = useIsNarrowViewport();
+  const [viewMode, setViewMode] = useState<'mobile' | 'desktop'>(() => {
+    try {
+      const saved = localStorage.getItem(VIEW_MODE_KEY);
+      if (saved === 'desktop' || saved === 'mobile') return saved;
+    } catch {
+      // Bỏ qua nếu không đọc được localStorage
+    }
+    return 'mobile'; // Mặc định mở giao diện Mobile App để test ngay trên cả điện thoại và máy tính
+  });
+  const [mobileConnectOpen, setMobileConnectOpen] = useState<boolean>(false);
+
+  const switchViewMode = (mode: 'mobile' | 'desktop') => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, mode);
+    } catch {
+      // Bỏ qua
+    }
+  };
+
+  const isMobileLayout = isNarrowViewport || viewMode === 'mobile';
+  const isPcPreviewFrame = !isNarrowViewport && viewMode === 'mobile';
+
   const [activeTab, setActiveTab] = useState<AppTab>('pos');
   const [inventorySubTab, setInventorySubTab] = useState<'stock' | 'stock_in' | 'stocktake' | 'history' | undefined>(undefined);
   const [trayOutOpen, setTrayOutOpen] = useState<boolean>(false);
@@ -649,122 +689,251 @@ function PosApplication() {
   };
 
   const tabTitles: Record<AppTab, string> = {
-    pos: 'Bán hàng tại quầy (POS)',
-    inventory: 'Quản lý kho & Nhập hàng',
-    menu: 'Thực đơn & Giá vốn (BOM)',
-    analytics: 'Báo cáo doanh thu & Lãi lỗ',
-    playbook: 'Cẩm nang F&B & Kiến trúc 0đ',
+    pos: isMobileLayout ? 'Bán hàng' : 'Bán hàng tại quầy (POS)',
+    inventory: isMobileLayout ? 'Kho & Nhập hàng' : 'Quản lý kho & Nhập hàng',
+    menu: isMobileLayout ? 'Thực đơn' : 'Thực đơn & Giá vốn (BOM)',
+    analytics: isMobileLayout ? 'Báo cáo lãi lỗ' : 'Báo cáo doanh thu & Lãi lỗ',
+    playbook: isMobileLayout ? 'Cẩm nang 0đ' : 'Cẩm nang F&B & Kiến trúc 0đ',
   };
 
-  return (
-    <div className="min-h-screen flex bg-[#F7F5F0] text-[#1E1B18]">
-      <Sidebar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        model={model}
-        storeName={state.settings.storeName}
-        lowStockCount={lowStockCount}
-        onOpenModelSwitcher={() => setModelModalOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
-
-      <main className="flex-1 flex flex-col min-w-0 pb-20 md:pb-6">
-        <header className="sticky top-0 z-30 bg-[#F7F5F0]/90 backdrop-blur-md border-b border-[#E5E0D7] px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-extrabold text-[17px] sm:text-[19px] tracking-tight text-[#1E1B18] truncate">
-              {tabTitles[activeTab]}
-            </h1>
-            <div className="text-[11.5px] text-[#665E55] truncate flex items-center gap-1.5">
-              <span>{model.emoji}</span>
-              <span className="font-semibold text-[#1E1B18]">{state.settings.storeName}</span>
-              <span className="hidden sm:inline">•</span>
-              <span className="hidden sm:inline truncate">{model.costingBadge}</span>
-            </div>
+  const contentArea = (
+    <>
+      <header
+        className={`sticky top-0 z-30 bg-[#F7F5F0]/95 backdrop-blur-md border-b border-[#E5E0D7] ${
+          isMobileLayout ? 'px-3.5 py-2.5 pt-safe' : 'px-4 sm:px-6 py-3'
+        } flex items-center justify-between gap-2 shrink-0`}
+      >
+        <div className="min-w-0">
+          <h1
+            className={`font-extrabold ${
+              isMobileLayout ? 'text-[16px]' : 'text-[17px] sm:text-[19px]'
+            } tracking-tight text-[#1E1B18] truncate`}
+          >
+            {tabTitles[activeTab]}
+          </h1>
+          <div className="text-[11px] text-[#665E55] truncate flex items-center gap-1">
+            <span>{model.emoji}</span>
+            <span className="font-semibold text-[#1E1B18] truncate">{state.settings.storeName}</span>
+            {!isMobileLayout && (
+              <>
+                <span className="hidden sm:inline">•</span>
+                <span className="hidden sm:inline truncate">{model.costingBadge}</span>
+              </>
+            )}
           </div>
+        </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setModelModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] hover:border-[#D95D39] text-[12px] font-bold text-[#1E1B18] transition-colors"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-[#D95D39]" />
-              <span className="hidden sm:inline">Đổi mô hình</span>
-              <span className="sm:hidden">{model.shortName}</span>
-            </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!isNarrowViewport && !isMobileLayout && (
+            <>
+              <button
+                type="button"
+                onClick={() => switchViewMode('mobile')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-[#1E1B18] text-white text-[11.5px] font-bold hover:bg-[#D95D39] transition-colors"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                Xem Mobile
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileConnectOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-[#E6F4EE] text-[#1F7A5A] border border-[#1F7A5A]/25 text-[11.5px] font-bold hover:bg-[#d4ecdf] transition-colors"
+              >
+                Mở trên ĐT
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setModelModalOpen(true)}
+            className={`inline-flex items-center gap-1 ${
+              isMobileLayout ? 'px-2.5 py-1.5 text-[11px]' : 'px-3 py-2 text-[12px]'
+            } rounded-xl bg-white border border-[#E5E0D7] hover:border-[#D95D39] font-bold text-[#1E1B18] transition-colors`}
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[#D95D39]" />
+            <span>{isMobileLayout ? model.shortName : 'Đổi mô hình'}</span>
+          </button>
+          {isMobileLayout && (
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="md:hidden p-2 rounded-xl bg-white border border-[#E5E0D7] text-[#1E1B18]"
+              className="p-2 rounded-xl bg-white border border-[#E5E0D7] text-[#1E1B18]"
               aria-label="Cài đặt"
             >
               <Settings className="w-4 h-4" />
             </button>
-          </div>
-        </header>
+          )}
+        </div>
+      </header>
 
-        <div className="flex-1 p-4 sm:p-5 max-w-[1600px] w-full mx-auto">
-          {activeTab === 'pos' && (
-            <POSView
-              state={state}
+      <div
+        className={`flex-1 ${
+          isPcPreviewFrame
+            ? 'overflow-y-auto p-3'
+            : isMobileLayout
+            ? 'p-3 pb-24'
+            : 'p-4 sm:p-5 max-w-[1600px] w-full mx-auto'
+        }`}
+      >
+        {activeTab === 'pos' && (
+          <POSView
+            state={state}
+            model={model}
+            qrRequests={qrRequests}
+            isMobileLayout={isMobileLayout}
+            onSaveTableCart={handleSaveTableCart}
+            onCompleteOrder={handleCompleteOrder}
+            onAcceptQrRequest={handleAcceptQrRequest}
+            onRejectQrRequest={handleRejectQrRequest}
+            onOpenTrayOut={() => setTrayOutOpen(true)}
+            onShowReceipt={setReceiptOrder}
+          />
+        )}
+        {activeTab === 'inventory' && (
+          <InventoryView
+            state={state}
+            model={model}
+            initialSubTab={inventorySubTab}
+            isMobileLayout={isMobileLayout}
+            onStockIn={handleStockIn}
+            onBatchStockIn={handleBatchStockIn}
+            onOpenTrayOut={() => setTrayOutOpen(true)}
+            onRecordSpoilage={handleRecordSpoilage}
+            onSaveIngredient={handleSaveIngredient}
+            onCommitStocktake={handleCommitStocktake}
+          />
+        )}
+        {activeTab === 'menu' && (
+          <MenuView
+            state={state}
+            model={model}
+            isMobileLayout={isMobileLayout}
+            onSaveMenuItem={handleSaveMenuItem}
+            onToggleMenuActive={handleToggleMenuActive}
+          />
+        )}
+        {activeTab === 'analytics' && (
+          <AnalyticsView
+            state={state}
+            model={model}
+            isMobileLayout={isMobileLayout}
+            onReprintOrder={setReceiptOrder}
+            onVoidOrder={handleVoidOrder}
+            onSaveBuffetClosing={handleSaveBuffetClosing}
+            onChangeBuffetCostingMode={handleChangeBuffetCostingMode}
+            onOpenTrayOut={() => setTrayOutOpen(true)}
+            onGoToStocktake={handleGoToStocktake}
+          />
+        )}
+        {activeTab === 'playbook' && (
+          <PlaybookView
+            activeModel={model}
+            isMobileLayout={isMobileLayout}
+            onSwitchModel={(mId) => handleSelectModel(mId, false)}
+          />
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      {isPcPreviewFrame ? (
+        /* Chế độ xem thử giao diện Mobile App ngay trên màn hình Máy tính */
+        <div className="min-h-screen bg-[#E9E4DB] flex flex-col items-center px-3 py-3 gap-3">
+          {/* Thanh điều khiển PC trên cùng */}
+          <div className="w-full max-w-[900px] bg-white/95 backdrop-blur rounded-2xl border border-[#D9D2C5] px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+            <div className="flex items-center gap-1.5 bg-[#F7F5F0] p-1 rounded-xl border border-[#E5E0D7]">
+              <button
+                type="button"
+                onClick={() => switchViewMode('mobile')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E1B18] text-white text-[12px] font-bold"
+              >
+                <Smartphone className="w-3.5 h-3.5" /> Giao diện Mobile App
+              </button>
+              <button
+                type="button"
+                onClick={() => switchViewMode('desktop')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[#665E55] hover:text-[#1E1B18] text-[12px] font-bold"
+              >
+                <Monitor className="w-3.5 h-3.5" /> Giao diện Máy tính
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileConnectOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1F7A5A] hover:bg-[#176147] text-white text-[12px] font-bold transition-colors"
+              >
+                <Smartphone className="w-3.5 h-3.5" /> Quét QR mở trên điện thoại
+              </button>
+            </div>
+          </div>
+
+          {/* Khung thiết bị điện thoại 430px chuẩn Mobile App */}
+          <div className="w-[430px] max-w-full h-[calc(100vh-88px)] min-h-[620px] max-h-[860px] rounded-[36px] border-[9px] border-[#1E1B18] bg-[#F7F5F0] shadow-2xl flex flex-col overflow-hidden relative">
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">{contentArea}</div>
+            <Sidebar
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
               model={model}
-              qrRequests={qrRequests}
-              onSaveTableCart={handleSaveTableCart}
-              onCompleteOrder={handleCompleteOrder}
-              onAcceptQrRequest={handleAcceptQrRequest}
-              onRejectQrRequest={handleRejectQrRequest}
-              onOpenTrayOut={() => setTrayOutOpen(true)}
-              onShowReceipt={setReceiptOrder}
+              storeName={state.settings.storeName}
+              lowStockCount={lowStockCount}
+              isMobileLayout={true}
+              isPcPreviewFrame={true}
+              onOpenModelSwitcher={() => setModelModalOpen(true)}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+          </div>
+        </div>
+      ) : (
+        /* Giao diện Điện thoại thật (toàn màn hình) hoặc Giao diện Máy tính đầy đủ */
+        <div className={`min-h-[100dvh] flex ${isMobileLayout ? 'flex-col' : 'flex-row'} bg-[#F7F5F0] text-[#1E1B18]`}>
+          {!isMobileLayout && (
+            <Sidebar
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              model={model}
+              storeName={state.settings.storeName}
+              lowStockCount={lowStockCount}
+              isMobileLayout={false}
+              isPcPreviewFrame={false}
+              onOpenModelSwitcher={() => setModelModalOpen(true)}
+              onOpenSettings={() => setSettingsOpen(true)}
             />
           )}
-          {activeTab === 'inventory' && (
-            <InventoryView
-              state={state}
+
+          <main className="flex-1 flex flex-col min-w-0">{contentArea}</main>
+
+          {isMobileLayout && (
+            <Sidebar
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
               model={model}
-              initialSubTab={inventorySubTab}
-              onStockIn={handleStockIn}
-              onBatchStockIn={handleBatchStockIn}
-              onOpenTrayOut={() => setTrayOutOpen(true)}
-              onRecordSpoilage={handleRecordSpoilage}
-              onSaveIngredient={handleSaveIngredient}
-              onCommitStocktake={handleCommitStocktake}
-            />
-          )}
-          {activeTab === 'menu' && (
-            <MenuView
-              state={state}
-              model={model}
-              onSaveMenuItem={handleSaveMenuItem}
-              onToggleMenuActive={handleToggleMenuActive}
-            />
-          )}
-          {activeTab === 'analytics' && (
-            <AnalyticsView
-              state={state}
-              model={model}
-              onReprintOrder={setReceiptOrder}
-              onVoidOrder={handleVoidOrder}
-              onSaveBuffetClosing={handleSaveBuffetClosing}
-              onChangeBuffetCostingMode={handleChangeBuffetCostingMode}
-              onOpenTrayOut={() => setTrayOutOpen(true)}
-              onGoToStocktake={handleGoToStocktake}
-            />
-          )}
-          {activeTab === 'playbook' && (
-            <PlaybookView
-              activeModel={model}
-              onSwitchModel={(mId) => handleSelectModel(mId, false)}
+              storeName={state.settings.storeName}
+              lowStockCount={lowStockCount}
+              isMobileLayout={true}
+              isPcPreviewFrame={false}
+              onOpenModelSwitcher={() => setModelModalOpen(true)}
+              onOpenSettings={() => setSettingsOpen(true)}
             />
           )}
         </div>
-      </main>
+      )}
 
       <ModelOnboardingModal
         open={modelModalOpen}
         currentModelId={state.modelId}
         allowClose={true}
+        isMobileLayout={isMobileLayout}
         onSelectModel={handleSelectModel}
         onClose={() => setModelModalOpen(false)}
+      />
+
+      <MobileConnectModal
+        open={mobileConnectOpen}
+        onClose={() => setMobileConnectOpen(false)}
       />
 
       <SettingsModal
@@ -791,11 +960,11 @@ function PosApplication() {
       />
 
       {globalToast && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#1E1B18] text-white px-5 py-2.5 rounded-full shadow-xl text-[13px] font-semibold">
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#1E1B18] text-white px-5 py-2.5 rounded-full shadow-xl text-[13px] font-semibold whitespace-nowrap max-w-[90vw] truncate">
           {globalToast}
         </div>
       )}
-    </div>
+    </>
   );
 }
 

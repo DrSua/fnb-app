@@ -33,6 +33,7 @@ interface InventoryViewProps {
   state: StoreState;
   model: BusinessModelMeta;
   initialSubTab?: InvTab;
+  isMobileLayout?: boolean;
   onStockIn: (payload: {
     ingredientId: string;
     purchaseQty: number;
@@ -62,6 +63,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   state,
   model,
   initialSubTab,
+  isMobileLayout = false,
   onStockIn,
   onBatchStockIn,
   onOpenTrayOut,
@@ -165,48 +167,60 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   return (
     <div className="space-y-4">
       {/* KPI Tổng quan kho */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
-          <div className="text-[12px] font-semibold text-[#665E55]">Tổng giá trị tồn kho (theo MAC)</div>
-          <div className="text-2xl font-extrabold text-[#1E1B18] mt-1 tabular-nums">
+      <div className={`grid ${isMobileLayout ? 'grid-cols-3 gap-2' : 'grid-cols-1 sm:grid-cols-3 gap-3.5'}`}>
+        <div className={`bg-white rounded-2xl border border-[#E5E0D7] ${isMobileLayout ? 'p-2.5' : 'p-4'}`}>
+          <div className={`${isMobileLayout ? 'text-[10.5px]' : 'text-[12px]'} font-semibold text-[#665E55]`}>
+            {isMobileLayout ? 'Giá trị tồn' : 'Tổng giá trị tồn kho (theo MAC)'}
+          </div>
+          <div className={`${isMobileLayout ? 'text-[14px]' : 'text-2xl'} font-extrabold text-[#1E1B18] mt-1 tabular-nums truncate`}>
             {formatVnd(totalInventoryValue)}
           </div>
-          <div className="text-[11px] text-[#8C8276] mt-0.5">{state.ingredients.length} mặt hàng nguyên liệu</div>
+          {!isMobileLayout && (
+            <div className="text-[11px] text-[#8C8276] mt-0.5">{state.ingredients.length} mặt hàng nguyên liệu</div>
+          )}
         </div>
-        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
-          <div className="text-[12px] font-semibold text-[#665E55]">Sắp hết / dưới mức tối thiểu</div>
-          <div className={`text-2xl font-extrabold mt-1 tabular-nums ${lowStockItems.length > 0 ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'}`}>
+        <div className={`bg-white rounded-2xl border border-[#E5E0D7] ${isMobileLayout ? 'p-2.5' : 'p-4'}`}>
+          <div className={`${isMobileLayout ? 'text-[10.5px]' : 'text-[12px]'} font-semibold text-[#665E55]`}>
+            {isMobileLayout ? 'Sắp hết' : 'Sắp hết / dưới mức tối thiểu'}
+          </div>
+          <div className={`${isMobileLayout ? 'text-[16px]' : 'text-2xl'} font-extrabold mt-1 tabular-nums ${lowStockItems.length > 0 ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'}`}>
             {lowStockItems.length} món
           </div>
-          <div className="text-[11px] text-[#8C8276] mt-0.5">
-            {lowStockItems.length > 0 ? 'Nên tạo phiếu nhập bổ sung ngay' : 'Tồn kho đang an toàn'}
-          </div>
+          {!isMobileLayout && (
+            <div className="text-[11px] text-[#8C8276] mt-0.5">
+              {lowStockItems.length > 0 ? 'Nên tạo phiếu nhập bổ sung ngay' : 'Tồn kho đang an toàn'}
+            </div>
+          )}
         </div>
-        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
-          <div className="text-[12px] font-semibold text-[#665E55]">Cận hạn dùng ≤ 3 ngày (FIFO)</div>
-          <div className={`text-2xl font-extrabold mt-1 tabular-nums ${expiringSoonItems.length > 0 ? 'text-[#C87F0E]' : 'text-[#1F7A5A]'}`}>
+        <div className={`bg-white rounded-2xl border border-[#E5E0D7] ${isMobileLayout ? 'p-2.5' : 'p-4'}`}>
+          <div className={`${isMobileLayout ? 'text-[10.5px]' : 'text-[12px]'} font-semibold text-[#665E55]`}>
+            {isMobileLayout ? 'Cận hạn' : 'Cận hạn dùng ≤ 3 ngày (FIFO)'}
+          </div>
+          <div className={`${isMobileLayout ? 'text-[16px]' : 'text-2xl'} font-extrabold mt-1 tabular-nums ${expiringSoonItems.length > 0 ? 'text-[#C87F0E]' : 'text-[#1F7A5A]'}`}>
             {expiringSoonItems.length} lô
           </div>
-          <div className="text-[11px] text-[#8C8276] mt-0.5">
-            {expiringSoonItems.length > 0 ? 'Ưu tiên xuất dùng trước để tránh hư hỏng' : 'Không có hàng cận date'}
-          </div>
+          {!isMobileLayout && (
+            <div className="text-[11px] text-[#8C8276] mt-0.5">
+              {expiringSoonItems.length > 0 ? 'Ưu tiên xuất dùng trước để tránh hư hỏng' : 'Không có hàng cận date'}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Thanh điều hướng con + Nút thao tác nhanh */}
       <div className="bg-white rounded-2xl border border-[#E5E0D7] p-3 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap gap-1.5">
+        <div className={isMobileLayout ? 'flex gap-1.5 overflow-x-auto no-scrollbar w-full pb-0.5' : 'flex flex-wrap gap-1.5'}>
           {[
-            { id: 'stock' as InvTab, label: 'Tồn kho hiện tại' },
-            { id: 'stock_in' as InvTab, label: 'Lịch sử nhập (MAC)' },
-            { id: 'stocktake' as InvTab, label: 'Kiểm kê cuối ca', icon: ClipboardCheck },
-            { id: 'history' as InvTab, label: 'Thẻ kho Xuất – Nhập', icon: History },
+            { id: 'stock' as InvTab, label: isMobileLayout ? 'Tồn kho' : 'Tồn kho hiện tại' },
+            { id: 'stock_in' as InvTab, label: isMobileLayout ? 'Lịch sử nhập' : 'Lịch sử nhập (MAC)' },
+            { id: 'stocktake' as InvTab, label: isMobileLayout ? 'Kiểm kê' : 'Kiểm kê cuối ca', icon: ClipboardCheck },
+            { id: 'history' as InvTab, label: isMobileLayout ? 'Xuất – Nhập' : 'Thẻ kho Xuất – Nhập', icon: History },
           ].map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl text-[12.5px] font-bold transition-colors ${
+              className={`px-3 py-2 rounded-xl text-[12px] font-bold transition-colors whitespace-nowrap shrink-0 ${
                 tab === t.id
                   ? 'bg-[#1E1B18] text-white'
                   : 'bg-[#F7F5F0] text-[#665E55] hover:bg-[#EFECE6] hover:text-[#1E1B18]'
