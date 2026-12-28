@@ -5,6 +5,7 @@ import {
   Download,
   Edit2,
   History,
+  PackageMinus,
   PackagePlus,
   Plus,
   QrCode,
@@ -12,7 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BusinessModelMeta, Ingredient, StoreState } from '../../types/fnb';
-import { calcEffectiveUnitCost, calcStocktakeVariance } from '../../engine/calculations';
+import { calcEffectiveUnitCost, calcStocktakeVariance, isBuffetModel } from '../../engine/calculations';
 import {
   daysUntil,
   formatDateShort,
@@ -31,6 +32,7 @@ import { BarcodeLabelModal } from './BarcodeLabelModal';
 interface InventoryViewProps {
   state: StoreState;
   model: BusinessModelMeta;
+  initialSubTab?: InvTab;
   onStockIn: (payload: {
     ingredientId: string;
     purchaseQty: number;
@@ -39,6 +41,7 @@ interface InventoryViewProps {
     note?: string;
   }) => void;
   onBatchStockIn: (lines: BatchStockInLine[], note: string) => void;
+  onOpenTrayOut: () => void;
   onRecordSpoilage: (ingredientId: string, qtyInUsage: number, note: string) => void;
   onSaveIngredient: (ingredient: Ingredient) => void;
   onCommitStocktake: (actualCounts: Record<string, number>, note: string) => void;
@@ -58,13 +61,20 @@ const CATEGORY_LABELS: Record<Ingredient['category'], string> = {
 export const InventoryView: React.FC<InventoryViewProps> = ({
   state,
   model,
+  initialSubTab,
   onStockIn,
   onBatchStockIn,
+  onOpenTrayOut,
   onRecordSpoilage,
   onSaveIngredient,
   onCommitStocktake,
 }) => {
-  const [tab, setTab] = useState<InvTab>('stock');
+  const [tab, setTab] = useState<InvTab>(initialSubTab ?? 'stock');
+  React.useEffect(() => {
+    if (initialSubTab) setTab(initialSubTab);
+  }, [initialSubTab]);
+  const isBuffet = isBuffetModel(model.id);
+  const isTrayIssueMode = isBuffet && state.buffetCostingMode === 'tray_issue';
   const [filterCat, setFilterCat] = useState<string>('all');
   const [stockInOpen, setStockInOpen] = useState(false);
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
@@ -227,6 +237,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <Plus className="w-4 h-4" />
             Thêm nguyên liệu
           </button>
+          {isBuffet && (
+            <button
+              type="button"
+              onClick={onOpenTrayOut}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E1B18] hover:bg-[#38332E] text-white text-[12px] font-bold"
+            >
+              <PackageMinus className="w-4 h-4 text-[#FF8A65]" />
+              Quét xuất quầy
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setBarcodeModalOpen(true)}
@@ -458,10 +478,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <div className="p-4 border-b border-[#EFECE6] bg-[#FAF8F5] flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-[15px] text-[#1E1B18]">
-                Kiểm kê &amp; Chốt hao hụt thực tế {model.id === 'buffet' ? '(Chuẩn Buffet theo Pax)' : 'cuối ca'}
+                {isTrayIssueMode
+                  ? 'Kiểm tồn kho nguyên bịch (Tủ mát / Tủ đông)'
+                  : isBuffet
+                  ? 'Kiểm kê & Chốt hao hụt thực tế (Chuẩn Buffet theo Pax)'
+                  : 'Kiểm kê & Chốt hao hụt thực tế cuối ca'}
               </h3>
               <p className="text-[12px] text-[#665E55] mt-0.5">
-                {model.id === 'buffet'
+                {isTrayIssueMode
+                  ? 'Chỉ đếm hàng CÒN NGUYÊN BỊCH chưa xé trong tủ mát/tủ đông (không cần đếm/cân hàng lẻ dư trên khay quầy Buffet) để phát hiện bịch thất thoát hoặc quên quét xuất.'
+                  : isBuffet
                   ? `Hôm nay đã phục vụ ${todayPax} lượt khách (Pax). Nhập số cân thực tế cuối ca để phát hiện vượt định mức.`
                   : 'Nhập số lượng thực tế đếm/cân được trong kho để máy tự tính tiền chênh lệch & cân bằng tồn.'}
               </p>
@@ -631,6 +657,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {state.stockMovements.slice(0, 60).map((m) => {
                   const badgeMap: Record<typeof m.type, { label: string; cls: string }> = {
                     stock_in: { label: 'Nhập kho', cls: 'bg-[#E6F4EE] text-[#1F7A5A]' },
+                    tray_out: { label: 'Xuất quầy Buffet', cls: 'bg-[#FDEEE9] text-[#D95D39]' },
                     sale_deduct: { label: 'Xuất bán', cls: 'bg-[#EFECE6] text-[#1E1B18]' },
                     stocktake_adjust: { label: 'Cân bằng KK', cls: 'bg-[#FEF4DF] text-[#9A6008]' },
                     spoilage: { label: 'Hủy / Hao hụt', cls: 'bg-[#FDEAEA] text-[#C93B3B]' },

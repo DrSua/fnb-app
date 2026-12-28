@@ -1,6 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Save, Sparkles, Zap } from 'lucide-react';
-import { BuffetCostPool, StoreState } from '../../types/fnb';
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  PackageMinus,
+  Save,
+  Sparkles,
+  TrendingUp,
+  Zap,
+} from 'lucide-react';
+import { BuffetCostingMode, BuffetCostPool, StoreState } from '../../types/fnb';
 import { calcBuffetShiftProfit } from '../../engine/calculations';
 import { formatNumber, formatPercent, formatVnd } from '../../utils/format';
 
@@ -11,31 +19,43 @@ interface BuffetProfitPanelProps {
     useQuickPoolB: boolean,
     allowancePerPax: number
   ) => void;
+  onChangeCostingMode: (mode: BuffetCostingMode) => void;
+  onOpenTrayOut: () => void;
+  onGoToStocktake: () => void;
 }
 
 const POOL_META: { id: BuffetCostPool; title: string; subtitle: string; badgeCls: string }[] = [
   {
     id: 'pool_standard',
-    title: 'Rổ 1 — Chung cho 3 hạng vé (199K + 289K + 399K)',
-    subtitle: 'Heo, gà, viên thả lẩu, rau nấm, cốt lẩu & tráng miệng',
+    title: 'Rổ 1 — Quầy chung (mọi hạng vé)',
+    subtitle: 'Mọi khách mua vé đều được ăn — chia đều theo tổng khách quy đổi (eq)',
     badgeCls: 'bg-[#E6F4EE] text-[#1F7A5A]',
   },
   {
     id: 'pool_premium',
-    title: 'Rổ 2 — Riêng vé Hải Sản (289K) & VIP (399K)',
-    subtitle: 'Ba chỉ bò Mỹ, tôm sú, mực ống & hàu nướng phô mai',
+    title: 'Rổ 2 — Hạng nâng cấp (VD: Lẩu Viên +10K / Hải Sản 289K)',
+    subtitle: 'Chỉ chia cho khách mua vé nâng cấp trở lên — không đổ oan sang vé thường',
     badgeCls: 'bg-[#FDEEE9] text-[#D95D39]',
   },
   {
     id: 'pool_vip',
-    title: 'Rổ 3 — Chỉ dành cho vé VIP (399K)',
-    subtitle: 'Bò Wagyu Nhật, Sashimi cá hồi Nauy & tôm càng xanh',
+    title: 'Rổ 3 — Chỉ dành cho Vé VIP',
+    subtitle: 'Wagyu, Sashimi cá hồi, tôm càng xanh — tính 100% cho khách Vé VIP',
     badgeCls: 'bg-[#F4E6EE] text-[#7B3458]',
   },
 ];
 
-export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({ state, onSaveClosing }) => {
+export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
+  state,
+  onSaveClosing,
+  onChangeCostingMode,
+  onOpenTrayOut,
+  onGoToStocktake,
+}) => {
   const tiers = state.buffetTiers ?? [];
+  const costingMode: BuffetCostingMode =
+    state.buffetCostingMode ?? (state.modelId === 'buffet_skewer' ? 'tray_issue' : 'periodic_weigh');
+
   const [closingDraft, setClosingDraft] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     state.ingredients.forEach((ing) => {
@@ -68,6 +88,19 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({ state, onS
     return m;
   }, [state.stockMovements]);
 
+  const trayOutByIng = useMemo(() => {
+    const m = new Map<string, { qty: number; cost: number; count: number }>();
+    for (const mv of state.stockMovements) {
+      if (mv.type !== 'tray_out') continue;
+      const prev = m.get(mv.ingredientId) ?? { qty: 0, cost: 0, count: 0 };
+      prev.qty += Math.abs(mv.qtyChange);
+      prev.cost += Math.abs(mv.totalValue);
+      prev.count += 1;
+      m.set(mv.ingredientId, prev);
+    }
+    return m;
+  }, [state.stockMovements]);
+
   const profit = useMemo(
     () =>
       calcBuffetShiftProfit({
@@ -77,10 +110,21 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({ state, onS
         tiers,
         closingCounts: numericCounts,
         dailyFixedCost: state.settings.dailyFixedCost,
+        costingMode,
         useQuickPoolB: useQuickMode,
         poolBAllowancePerPax: allowance,
       }),
-    [state.orders, state.ingredients, state.stockMovements, tiers, numericCounts, state.settings.dailyFixedCost, useQuickMode, allowance]
+    [
+      state.orders,
+      state.ingredients,
+      state.stockMovements,
+      tiers,
+      numericCounts,
+      state.settings.dailyFixedCost,
+      costingMode,
+      useQuickMode,
+      allowance,
+    ]
   );
 
   const handleSave = () => {
@@ -97,40 +141,105 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({ state, onS
       <div className="px-5 py-4 bg-[#1E1B18] text-white flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/30 text-[#FFB49A] text-[11px] font-bold mb-1">
-            <Sparkles className="w-3.5 h-3.5" /> Phương pháp chuẩn cho Buffet Tự Chọn bán theo vé
+            <Sparkles className="w-3.5 h-3.5" /> Tính lợi nhuận Buffet Tự Chọn — Chính xác &amp; Siêu nhanh
           </div>
           <h3 className="font-extrabold text-lg">
-            Tính lợi nhuận thực tế theo 3 rổ hạng vé (Chốt ca 5 phút)
+            {costingMode === 'tray_issue'
+              ? 'Phương pháp: Quét xuất bịch tủ đông ra quầy = Tính chi phí ngày'
+              : 'Phương pháp: Chốt cân cuối ca theo rổ hạng vé'}
           </h3>
           <p className="text-[12px] text-[#C8C0B4] mt-0.5">
-            Công thức: <strong>Thực xuất = Tồn đầu ca + Nhập trong ca − Tồn cuối ca</strong>. Không cần cân từng đĩa khách gọi!
+            {costingMode === 'tray_issue'
+              ? 'Phù hợp quán nhỏ nhiều món lẻ (viên chiên 69K–79K): Xé bịch nào quét mã bịch đó. Hàng dư trên khay cuối ngày chuyển sang mai bán tiếp!'
+              : 'Công thức: Thực xuất = Tồn đầu ca + Nhập trong ca − Tồn cuối ca. Phù hợp Buffet thịt/hải sản cao cấp.'}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSave}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12.5px] font-bold"
-        >
-          {savedToast ? <CheckCircle2 className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-          {savedToast ? 'Đã lưu số cân!' : 'Lưu số cân chốt ca'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {costingMode === 'tray_issue' ? (
+            <>
+              <button
+                type="button"
+                onClick={onGoToStocktake}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[12px] font-bold"
+              >
+                <ClipboardCheck className="w-4 h-4" /> Kiểm tồn nguyên bịch
+              </button>
+              <button
+                type="button"
+                onClick={onOpenTrayOut}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12.5px] font-bold"
+              >
+                <PackageMinus className="w-4 h-4" /> Quét xuất quầy
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSave}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12.5px] font-bold"
+            >
+              {savedToast ? <CheckCircle2 className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+              {savedToast ? 'Đã lưu số cân!' : 'Lưu số cân chốt ca'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="p-5 space-y-5">
+        {/* Thanh chuyển đổi 2 phương pháp tính lãi Buffet */}
+        <div className="bg-[#F7F5F0] p-1.5 rounded-2xl border border-[#E5E0D7] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => onChangeCostingMode('tray_issue')}
+            className={`px-4 py-2.5 rounded-xl text-[12.5px] font-bold text-left transition-all ${
+              costingMode === 'tray_issue'
+                ? 'bg-[#1E1B18] text-white shadow-sm'
+                : 'text-[#665E55] hover:bg-white'
+            }`}
+          >
+            <div>Xuất bịch ra quầy = Tính vốn ngay (Quán nhỏ)</div>
+            <div className={`text-[10.5px] font-normal mt-0.5 ${costingMode === 'tray_issue' ? 'text-[#C8C0B4]' : 'text-[#8C8276]'}`}>
+              Không cân 100 khay lẻ cuối ngày • Tồn kho chỉ đếm bịch nguyên tủ đông
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeCostingMode('periodic_weigh')}
+            className={`px-4 py-2.5 rounded-xl text-[12.5px] font-bold text-left transition-all ${
+              costingMode === 'periodic_weigh'
+                ? 'bg-[#1E1B18] text-white shadow-sm'
+                : 'text-[#665E55] hover:bg-white'
+            }`}
+          >
+            <div>Chốt cân cuối ca (Đầu + Nhập − Cuối)</div>
+            <div className={`text-[10.5px] font-normal mt-0.5 ${costingMode === 'periodic_weigh' ? 'text-[#C8C0B4]' : 'text-[#8C8276]'}`}>
+              Chính xác tuyệt đối cho Buffet thịt/hải sản giá cao (199K–399K)
+            </div>
+          </button>
+        </div>
+
         {/* Tóm tắt KPI theo lượt khách */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] p-3.5">
             <div className="text-[11px] font-semibold text-[#665E55]">Tổng khách / Quy đổi NL</div>
             <div className="text-xl font-extrabold text-[#1E1B18] tabular-nums mt-0.5">
-              {profit.totalPax} khách <span className="text-[13px] font-semibold text-[#665E55]">({profit.totalEquivalentPax} eq)</span>
+              {profit.totalPax} khách{' '}
+              <span className="text-[13px] font-semibold text-[#665E55]">({profit.totalEquivalentPax} eq)</span>
             </div>
           </div>
           <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] p-3.5">
-            <div className="text-[11px] font-semibold text-[#665E55]">Giá vốn thực / khách quy đổi</div>
+            <div className="text-[11px] font-semibold text-[#665E55]">
+              {costingMode === 'tray_issue' ? 'Giá vốn xuất quầy / eq' : 'Giá vốn thực / eq'}
+            </div>
             <div className="text-xl font-extrabold text-[#D95D39] tabular-nums mt-0.5">
               {formatVnd(profit.actualCostPerPax)}
             </div>
+            {costingMode === 'tray_issue' && (
+              <div className="text-[10.5px] text-[#8C8276] mt-0.5">
+                Từ {profit.trayOutPackCount} bịch/gói quét xuất hôm nay
+              </div>
+            )}
           </div>
           <div className="rounded-xl bg-[#E6F4EE] border border-[#1F7A5A]/25 p-3.5">
             <div className="text-[11px] font-semibold text-[#1F7A5A]">Lãi gộp vé / khách quy đổi</div>
@@ -153,7 +262,7 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({ state, onS
         {/* Bảng Lãi/Lỗ Riêng Từng Hạng Vé */}
         <div>
           <h4 className="font-bold text-[14px] text-[#1E1B18] mb-2.5">
-            1. Kết quả lãi/lỗ thực tế của từng hạng vé
+            1. Kết quả lãi/lỗ theo từng hạng vé
           </h4>
           <div className="overflow-x-auto rounded-2xl border border-[#E5E0D7]">
             <table className="w-full text-left text-[12.5px]">
@@ -204,6 +313,49 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({ state, onS
               </tbody>
             </table>
           </div>
+
+          {/* Phân tích hiệu quả nâng hạng vé (VD: +10K thêm Lẩu Viên) */}
+          {profit.upgradeDeltas.length > 0 && (
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {profit.upgradeDeltas.map((d) => (
+                <div
+                  key={`${d.fromTierId}_${d.toTierId}`}
+                  className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${
+                    d.isProfitable
+                      ? 'bg-[#E6F4EE]/70 border-[#1F7A5A]/25'
+                      : 'bg-[#FDEAEA]/80 border-[#C93B3B]/30'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-bold text-[#1E1B18] flex items-center gap-1.5">
+                      <TrendingUp className={`w-4 h-4 shrink-0 ${d.isProfitable ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'}`} />
+                      <span>
+                        Hiệu quả nâng vé: {d.fromTierName} → {d.toTierName}
+                      </span>
+                    </div>
+                    <div className="text-[11.5px] text-[#665E55] mt-0.5">
+                      Thu thêm <strong>+{formatVnd(d.upgradePriceDelta)}</strong> • Vốn rổ nâng thêm{' '}
+                      <strong>{formatVnd(d.extraCostPerAdultPax)}/khách</strong>
+                    </div>
+                  </div>
+                  <div
+                    className={`text-right shrink-0 ${
+                      d.isProfitable ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'
+                    }`}
+                  >
+                    <div className="text-[10.5px] font-semibold">
+                      {d.isProfitable ? 'Lãi thêm' : 'Bị lỗ'}
+                    </div>
+                    <div className="text-[15px] font-extrabold tabular-nums">
+                      {d.extraProfitPerAdultPax >= 0 ? '+' : ''}
+                      {formatVnd(d.extraProfitPerAdultPax)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {profit.unallocatedOverflowCost > 0 && (
             <div className="mt-2 px-3.5 py-2 rounded-xl bg-[#FDEAEA] text-[#C93B3B] text-[12px] font-bold">
               Cảnh báo thất thoát: Phát sinh {formatVnd(profit.unallocatedOverflowCost)} nguyên liệu rổ cao nhưng chưa bán được vé hạng tương ứng!
@@ -211,121 +363,226 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({ state, onS
           )}
         </div>
 
-        {/* Chế độ chốt nhanh 5 phút */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FEF4DF]/60 border border-[#D98A16]/30 p-3.5">
-          <label className="flex items-center gap-2.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={useQuickMode}
-              onChange={(e) => setUseQuickMode(e.target.checked)}
-              className="w-4 h-4 accent-[#D95D39]"
-            />
-            <span className="text-[12.5px] font-bold text-[#1E1B18] inline-flex items-center gap-1.5">
-              <Zap className="w-4 h-4 text-[#C87F0E]" />
-              Chế độ chốt nhanh 5 phút (chỉ cân thịt &amp; hải sản đắt tiền)
-            </span>
-          </label>
-          {useQuickMode && (
-            <div className="flex items-center gap-2 text-[12px]">
-              <span className="text-[#665E55]">Khoán rau/lẩu/tráng miệng:</span>
-              <input
-                type="number"
-                min={0}
-                step={1000}
-                value={allowance}
-                onChange={(e) => setAllowance(Math.max(0, Number(e.target.value) || 0))}
-                className="w-24 px-2 py-1 rounded-lg bg-white border border-[#E5E0D7] text-right font-bold tabular-nums"
-              />
-              <span className="text-[#665E55]">đ/khách quy đổi</span>
+        {/* PHẦN 2: Tuỳ theo phương pháp đang chọn */}
+        {costingMode === 'tray_issue' ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-bold text-[14px] text-[#1E1B18]">
+                2. Hàng nguyên bịch đã quét xuất từ tủ đông ra quầy hôm nay
+              </h4>
+              <button
+                type="button"
+                onClick={onOpenTrayOut}
+                className="text-[12px] font-bold text-[#D95D39] hover:underline inline-flex items-center gap-1"
+              >
+                <PackageMinus className="w-3.5 h-3.5" /> + Quét xuất thêm bịch
+              </button>
             </div>
-          )}
-        </div>
 
-        {/* Bảng nhập số cân cuối ca theo 3 rổ */}
-        <div className="space-y-3">
-          <h4 className="font-bold text-[14px] text-[#1E1B18]">
-            2. Chốt cân tồn cuối ca (thay đổi số cân để xem lãi từng hạng vé cập nhật ngay)
-          </h4>
-          {POOL_META.map((pool) => {
-            const poolItems = state.ingredients.filter((i) => i.buffetPool === pool.id);
-            if (poolItems.length === 0) return null;
-            return (
-              <div key={pool.id} className="rounded-2xl border border-[#E5E0D7] overflow-hidden">
-                <div className="px-4 py-2.5 bg-[#FAF8F5] border-b border-[#E5E0D7] flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold mr-2 ${pool.badgeCls}`}>
-                      {pool.title}
+            {POOL_META.map((pool) => {
+              const poolItems = state.ingredients.filter((i) => i.buffetPool === pool.id);
+              if (poolItems.length === 0) return null;
+              const poolTotal = poolItems.reduce(
+                (s, ing) => s + (trayOutByIng.get(ing.id)?.cost ?? 0),
+                0
+              );
+
+              return (
+                <div key={pool.id} className="rounded-2xl border border-[#E5E0D7] overflow-hidden">
+                  <div className="px-4 py-2.5 bg-[#FAF8F5] border-b border-[#E5E0D7] flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold mr-2 ${pool.badgeCls}`}>
+                        {pool.title}
+                      </span>
+                      <span className="text-[11.5px] text-[#665E55]">{pool.subtitle}</span>
+                    </div>
+                    <span className="text-[12.5px] font-extrabold text-[#D95D39] tabular-nums">
+                      Tổng rổ: {formatVnd(poolTotal)}
                     </span>
-                    <span className="text-[11.5px] text-[#665E55]">{pool.subtitle}</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[12px]">
+                      <thead className="text-[#8C8276] text-[10.5px] uppercase border-b border-[#F2EFE9]">
+                        <tr>
+                          <th className="py-2 px-3.5">Mặt hàng (mã vạch)</th>
+                          <th className="py-2 px-2 text-right">Đã xuất quầy hôm nay</th>
+                          <th className="py-2 px-2 text-right">Giá vốn / đv</th>
+                          <th className="py-2 px-2 text-right">Chi phí tính hôm nay</th>
+                          <th className="py-2 px-3.5 text-right">Tồn nguyên bịch tủ đông</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F2EFE9]">
+                        {poolItems.map((ing) => {
+                          const issued = trayOutByIng.get(ing.id);
+                          const isLow = ing.currentStock <= ing.minStock;
+                          return (
+                            <tr key={ing.id}>
+                              <td className="py-2 px-3.5 font-semibold text-[#1E1B18]">
+                                {ing.name}
+                                {ing.barcode && (
+                                  <span className="ml-2 text-[10.5px] font-mono-num text-[#8C8276]">
+                                    {ing.barcode}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2 px-2 text-right font-bold tabular-nums text-[#1E1B18]">
+                                {issued ? `${formatNumber(issued.qty, 1)} ${ing.usageUnit}` : '—'}
+                              </td>
+                              <td className="py-2 px-2 text-right tabular-nums text-[#665E55]">
+                                {formatVnd(ing.unitCost)}
+                              </td>
+                              <td className="py-2 px-2 text-right font-bold tabular-nums text-[#D95D39]">
+                                {issued ? formatVnd(issued.cost) : '0đ'}
+                              </td>
+                              <td
+                                className={`py-2 px-3.5 text-right font-bold tabular-nums ${
+                                  isLow ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'
+                                }`}
+                              >
+                                {formatNumber(ing.currentStock, 1)} {ing.usageUnit}
+                                {isLow ? ' (Sắp hết)' : ''}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[12px]">
-                    <thead className="text-[#8C8276] text-[10.5px] uppercase border-b border-[#F2EFE9]">
-                      <tr>
-                        <th className="py-2 px-3.5">Nguyên liệu</th>
-                        <th className="py-2 px-2 text-right">Đầu ca</th>
-                        <th className="py-2 px-2 text-right">Nhập ca</th>
-                        <th className="py-2 px-2 text-right w-40">Cân cuối ca</th>
-                        <th className="py-2 px-2 text-right">Thực xuất</th>
-                        <th className="py-2 px-3.5 text-right">Chi phí thực</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F2EFE9]">
-                      {poolItems.map((ing) => {
-                        const skipped = useQuickMode && ing.costingRule === 'allocated_overhead';
-                        const opening = ing.openingStock ?? ing.currentStock;
-                        const purchased = purchasedByIng.get(ing.id) ?? 0;
-                        const closing = numericCounts[ing.id] ?? ing.currentStock;
-                        const used = Math.max(0, opening + purchased - closing);
-                        const val = used * ing.unitCost;
+              );
+            })}
 
-                        return (
-                          <tr key={ing.id} className={skipped ? 'opacity-50 bg-[#FAF8F5]' : ''}>
-                            <td className="py-2 px-3.5 font-semibold text-[#1E1B18]">
-                              {ing.name}
-                              {skipped && (
-                                <span className="ml-1.5 text-[10px] font-bold text-[#9A6008]">
-                                  (Đang tính khoán nhanh)
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2 px-2 text-right tabular-nums text-[#665E55]">
-                              {formatNumber(opening, 0)} {ing.usageUnit}
-                            </td>
-                            <td className="py-2 px-2 text-right tabular-nums text-[#1F7A5A]">
-                              +{formatNumber(purchased, 0)}
-                            </td>
-                            <td className="py-2 px-2 text-right whitespace-nowrap">
-                              <input
-                                type="number"
-                                min={0}
-                                step="any"
-                                disabled={skipped}
-                                value={closingDraft[ing.id] ?? ''}
-                                onChange={(e) =>
-                                  setClosingDraft((prev) => ({ ...prev, [ing.id]: e.target.value }))
-                                }
-                                className="w-24 px-2 py-1 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-right font-bold tabular-nums disabled:bg-[#EFECE6]"
-                              />
-                              <span className="ml-1 text-[10.5px] text-[#665E55]">{ing.usageUnit}</span>
-                            </td>
-                            <td className="py-2 px-2 text-right font-bold tabular-nums">
-                              {skipped ? 'Khoán' : `${formatNumber(used, 0)} ${ing.usageUnit}`}
-                            </td>
-                            <td className="py-2 px-3.5 text-right font-bold tabular-nums text-[#D95D39]">
-                              {skipped ? '—' : formatVnd(val)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+            <div className="rounded-xl bg-[#FEF4DF]/60 border border-[#D98A16]/30 px-4 py-3 text-[12px] text-[#7A4B06] flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>Mẹo vận hành quán nhỏ:</strong> Hàng chiên/thả lẩu dư trên khay cuối ngày cứ để mai bán tiếp (không cần cân lẻ). Theo chu kỳ 3–7 ngày chi phí sẽ tự bù trừ cực chuẩn. Cuối tuần chỉ cần kiểm tồn <strong>bịch nguyên chưa xé trong tủ đông</strong>.
+              </span>
+              <button
+                type="button"
+                onClick={onGoToStocktake}
+                className="px-3 py-1.5 rounded-lg bg-white border border-[#D98A16]/40 text-[#9A6008] font-bold whitespace-nowrap hover:bg-[#FEF4DF]"
+              >
+                Kiểm tồn nguyên bịch →
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Chế độ chốt nhanh 5 phút */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FEF4DF]/60 border border-[#D98A16]/30 p-3.5">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useQuickMode}
+                  onChange={(e) => setUseQuickMode(e.target.checked)}
+                  className="w-4 h-4 accent-[#D95D39]"
+                />
+                <span className="text-[12.5px] font-bold text-[#1E1B18] inline-flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-[#C87F0E]" />
+                  Chế độ chốt nhanh 5 phút (chỉ cân thịt &amp; hải sản đắt tiền)
+                </span>
+              </label>
+              {useQuickMode && (
+                <div className="flex items-center gap-2 text-[12px]">
+                  <span className="text-[#665E55]">Khoán rau/lẩu/tráng miệng:</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={allowance}
+                    onChange={(e) => setAllowance(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-24 px-2 py-1 rounded-lg bg-white border border-[#E5E0D7] text-right font-bold tabular-nums"
+                  />
+                  <span className="text-[#665E55]">đ/khách quy đổi</span>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="font-bold text-[14px] text-[#1E1B18]">
+                2. Chốt cân tồn cuối ca (thay đổi số cân để xem lãi từng hạng vé cập nhật ngay)
+              </h4>
+              {POOL_META.map((pool) => {
+                const poolItems = state.ingredients.filter((i) => i.buffetPool === pool.id);
+                if (poolItems.length === 0) return null;
+                return (
+                  <div key={pool.id} className="rounded-2xl border border-[#E5E0D7] overflow-hidden">
+                    <div className="px-4 py-2.5 bg-[#FAF8F5] border-b border-[#E5E0D7] flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold mr-2 ${pool.badgeCls}`}>
+                          {pool.title}
+                        </span>
+                        <span className="text-[11.5px] text-[#665E55]">{pool.subtitle}</span>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-[12px]">
+                        <thead className="text-[#8C8276] text-[10.5px] uppercase border-b border-[#F2EFE9]">
+                          <tr>
+                            <th className="py-2 px-3.5">Nguyên liệu</th>
+                            <th className="py-2 px-2 text-right">Đầu ca</th>
+                            <th className="py-2 px-2 text-right">Nhập ca</th>
+                            <th className="py-2 px-2 text-right w-40">Cân cuối ca</th>
+                            <th className="py-2 px-2 text-right">Thực xuất</th>
+                            <th className="py-2 px-3.5 text-right">Chi phí thực</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#F2EFE9]">
+                          {poolItems.map((ing) => {
+                            const skipped = useQuickMode && ing.costingRule === 'allocated_overhead';
+                            const opening = ing.openingStock ?? ing.currentStock;
+                            const purchased = purchasedByIng.get(ing.id) ?? 0;
+                            const closing = numericCounts[ing.id] ?? ing.currentStock;
+                            const used = Math.max(0, opening + purchased - closing);
+                            const val = used * ing.unitCost;
+
+                            return (
+                              <tr key={ing.id} className={skipped ? 'opacity-50 bg-[#FAF8F5]' : ''}>
+                                <td className="py-2 px-3.5 font-semibold text-[#1E1B18]">
+                                  {ing.name}
+                                  {skipped && (
+                                    <span className="ml-1.5 text-[10px] font-bold text-[#9A6008]">
+                                      (Đang tính khoán nhanh)
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2 px-2 text-right tabular-nums text-[#665E55]">
+                                  {formatNumber(opening, 0)} {ing.usageUnit}
+                                </td>
+                                <td className="py-2 px-2 text-right tabular-nums text-[#1F7A5A]">
+                                  +{formatNumber(purchased, 0)}
+                                </td>
+                                <td className="py-2 px-2 text-right whitespace-nowrap">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step="any"
+                                    disabled={skipped}
+                                    value={closingDraft[ing.id] ?? ''}
+                                    onChange={(e) =>
+                                      setClosingDraft((prev) => ({ ...prev, [ing.id]: e.target.value }))
+                                    }
+                                    className="w-24 px-2 py-1 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-right font-bold tabular-nums disabled:bg-[#EFECE6]"
+                                  />
+                                  <span className="ml-1 text-[10.5px] text-[#665E55]">{ing.usageUnit}</span>
+                                </td>
+                                <td className="py-2 px-2 text-right font-bold tabular-nums">
+                                  {skipped ? 'Khoán' : `${formatNumber(used, 0)} ${ing.usageUnit}`}
+                                </td>
+                                <td className="py-2 px-3.5 text-right font-bold tabular-nums text-[#D95D39]">
+                                  {skipped ? '—' : formatVnd(val)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

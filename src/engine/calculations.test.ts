@@ -13,9 +13,10 @@ import {
   calcRecommendedPrice,
   calcStocktakeVariance,
   findIngredientByCode,
+  isBuffetModel,
   isDishUnlockedForTier,
 } from './calculations';
-import { BuffetTierConfig, DeliveryChannel, Ingredient, MenuItem, Order } from '../types/fnb';
+import { BuffetTierConfig, DeliveryChannel, Ingredient, MenuItem, Order, StockMovement } from '../types/fnb';
 
 const makeIngredient = (override: Partial<Ingredient>): Ingredient => ({
   id: 'ing_default',
@@ -342,5 +343,58 @@ describe('F&B Calculation Engine', () => {
     });
     expect(quick.poolStandardCost).toBe(400000 + 180000);
     expect(quick.quickVegAllowanceUsed).toBe(true);
+  });
+
+  it('nhận diện đúng các mô hình Buffet tự chọn bán theo vé', () => {
+    expect(isBuffetModel('buffet')).toBe(true);
+    expect(isBuffetModel('buffet_skewer')).toBe(true);
+    expect(isBuffetModel('set_combo')).toBe(false);
+    expect(isBuffetModel('milk_tea')).toBe(false);
+  });
+
+  it('tính lãi Buffet 69K–79K bằng phương pháp quét xuất bịch ra quầy (tray_issue) và phân tích nâng vé +10K', () => {
+    const tiers: BuffetTierConfig[] = [
+      { id: 'standard', name: 'Vé Viên Chiên 69K', shortName: '69K', adultPrice: 69000, childPrice: 39000, targetCostPerAdult: 25000, color: '#D95D39', highlights: '' },
+      { id: 'premium', name: 'Vé + Lẩu Viên 79K', shortName: '79K', adultPrice: 79000, childPrice: 49000, targetCostPerAdult: 33000, color: '#1F7A5A', highlights: '' },
+    ];
+    const ingredients: Ingredient[] = [
+      // Tồn nguyên bịch trong tủ đông rất lớn nhưng không được tính vào chi phí hôm nay cho đến khi quét xuất quầy
+      makeIngredient({ id: 'sk_fish', name: 'Cá viên bịch', usageUnit: 'bịch', unitCost: 60000, currentStock: 50, buffetPool: 'pool_standard' }),
+      makeIngredient({ id: 'sk_broth', name: 'Gói lẩu Thái', usageUnit: 'gói', unitCost: 20000, currentStock: 40, buffetPool: 'pool_premium' }),
+    ];
+    const movements: StockMovement[] = [
+      // Quét xuất 8 bịch cá viên (480.000đ) ra quầy chung & 4 gói lẩu (80.000đ) ra quầy nâng cấp
+      { id: 'm1', createdAt: new Date().toISOString(), ingredientId: 'sk_fish', ingredientName: 'Cá viên bịch', type: 'tray_out', qtyChange: -8, unitCost: 60000, totalValue: -480000 },
+      { id: 'm2', createdAt: new Date().toISOString(), ingredientId: 'sk_broth', ingredientName: 'Gói lẩu Thái', type: 'tray_out', qtyChange: -4, unitCost: 20000, totalValue: -80000 },
+      // Phiếu nhập kho không ảnh hưởng COGS trong chế độ tray_issue
+      { id: 'm3', createdAt: new Date().toISOString(), ingredientId: 'sk_fish', ingredientName: 'Cá viên bịch', type: 'stock_in', qtyChange: 20, unitCost: 60000, totalValue: 1200000 },
+    ];
+    const orders: Order[] = [
+      {
+        id: 'o1', orderCode: 'HD1', createdAt: new Date().toISOString(), modelId: 'buffet_skewer', orderType: 'dine_in',
+        channelId: 'dine_in', channelName: 'Tại quán', pax: 20,
+        items: [
+          // 10 khách vé 69K + 10 khách vé 79K -> eqAll = 20, eqPre = 10
+          { lineId: '1', menuItemId: 'v69', name: 'Vé 69K', quantity: 10, unitPrice: 69000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true, buffetTierId: 'standard' },
+          { lineId: '2', menuItemId: 'v79', name: 'Vé 79K', quantity: 10, unitPrice: 79000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true, buffetTierId: 'premium' },
+        ],
+        subtotal: 1480000, discountAmount: 0, finalTotal: 1480000, commissionPercent: 0, commissionAmount: 0,
+        totalCogs: 0, grossProfit: 0, netContribution: 0, paymentMethod: 'cash', status: 'completed', deductions: [],
+      },
+    ];
+    const res = calcBuffetShiftProfit({
+      orders, ingredients, stockMovements: movements, tiers, closingCounts: {}, dailyFixedCost: 300000, costingMode: 'tray_issue',
+    });
+    expect(res.costingMode).toBe('tray_issue');
+    expect(res.trayOutPackCount).toBe(12);
+    expect(res.poolStandardCost).toBe(480000); // 24.000đ / eq
+    expect(res.poolPremiumCost).toBe(80000); // 8.000đ / eq
+    expect(res.tiers[0].costPerAdultPax).toBe(24000);
+    expect(res.tiers[1].costPerAdultPax).toBe(32000);
+    expect(res.upgradeDeltas).toHaveLength(1);
+    expect(res.upgradeDeltas[0].upgradePriceDelta).toBe(10000);
+    expect(res.upgradeDeltas[0].extraCostPerAdultPax).toBe(8000);
+    expect(res.upgradeDeltas[0].extraProfitPerAdultPax).toBe(2000);
+    expect(res.upgradeDeltas[0].isProfitable).toBe(true);
   });
 });

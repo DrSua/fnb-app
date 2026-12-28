@@ -140,9 +140,11 @@ export const IngredientModal: React.FC<IngredientModalProps> = ({
               >
                 <option value="g">g (gram)</option>
                 <option value="ml">ml</option>
+                <option value="bịch">bịch (nguyên gói tủ đông)</option>
+                <option value="gói">gói</option>
+                <option value="chai">chai / can</option>
                 <option value="cái">cái</option>
                 <option value="lon">lon</option>
-                <option value="gói">gói</option>
                 <option value="phần">phần</option>
               </select>
             </div>

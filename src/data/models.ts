@@ -1,6 +1,6 @@
 import { BusinessModelId, BusinessModelMeta } from '../types/fnb';
 
-// Danh mục 9 mô hình F&B chuyên sâu (tách rõ Buffet Tự Chọn bán theo vé và Lẩu/Nướng Set & Combo)
+// Danh mục 10 mô hình F&B chuyên sâu (tách rõ Buffet Tự Chọn lớn, Buffet Viên Chiên 69K-79K xuất bịch và Lẩu/Nướng Set & Combo)
 export const BUSINESS_MODELS: BusinessModelMeta[] = [
   {
     id: 'buffet',
@@ -25,6 +25,31 @@ export const BUSINESS_MODELS: BusinessModelMeta[] = [
       'Áp dụng chế độ Chốt Ca 5 Phút: chỉ cân nhóm đắt tiền (bò Mỹ, tôm, mực, Wagyu, cá hồi), còn rau nấm/nước lẩu tính khoán theo khách quy đổi. Luôn khóa món hạng cao trên menu QR để tránh thất thoát.',
     recommendedFeatures: ['Phân hạng vé 199K / 289K / 399K', 'Khóa món 0đ theo vé & mời nâng vé QR', 'Tính lãi thực từng hạng vé bằng 3 rổ chi phí'],
     accentColor: '#C93B3B',
+  },
+  {
+    id: 'buffet_skewer',
+    name: 'Buffet Viên Chiên / Lẩu Viên (69K–79K)',
+    shortName: 'Buffet Viên Chiên',
+    emoji: '🍡',
+    isTrendingSuggestion: true,
+    workflow: 'table_buffet',
+    costingMethod: 'PERIODIC_PAX',
+    costingBadge: 'Quét xuất bịch tủ đông ra quầy = Tính vốn ngay + Kiểm tồn nguyên bịch',
+    costingSummary:
+      'Tối ưu cho quán buffet nhỏ nhiều món lẻ (viên chiên 69K, thêm lẩu viên +10K = 79K). Chỉ quét mã mỗi khi rút bịch nguyên từ tủ đông ra quầy — máy tự trừ kho và tính ngay vào chi phí ngày. Hàng dư trên khay chuyển sang mai bán tiếp, không cần cân 100 khay lẻ!',
+    benchmarkMin: 34,
+    benchmarkMax: 42,
+    targetFoodCost: 37,
+    tagline: 'Vé viên chiên 69K + nâng cấp lẩu viên 79K (+10K) — quét xuất bịch nhanh gọn, không cần cân lẻ cuối ngày',
+    keyLeakagePoints: [
+      'Nhân viên xé bịch mới châm ra khay nhưng quên quét mã xuất quầy → lãi ảo trên báo cáo.',
+      'Bán vé nâng cấp +10K ăn lẩu viên nhưng không tách rổ chi phí → không biết +10K có đủ bù cốt lẩu & viên thả.',
+      'Hàng nguyên bịch trong tủ đông bị thất thoát nếu không kiểm tồn định kỳ mỗi tuần.',
+    ],
+    expertAdvice:
+      'Dán mã QR/barcode lên cửa tủ đông hoặc từng thùng hàng. Cứ xé 1 bịch bỏ ra quầy là quét "Xuất quầy" 1 giây. Hàng dư cuối ngày để hôm sau bán tiếp sẽ tự cân bằng chính xác theo chu kỳ 3–7 ngày.',
+    recommendedFeatures: ['Quét xuất bịch tủ đông = Tính chi phí ngày', 'Đo lãi/lỗ khoản nâng vé +10K lẩu viên', 'Kiểm tồn chỉ đếm bịch nguyên trong tủ đông'],
+    accentColor: '#D95D39',
   },
   {
     id: 'set_combo',

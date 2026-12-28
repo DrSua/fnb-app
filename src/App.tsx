@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Settings } from 'lucide-react';
 import {
   AppTab,
+  BuffetCostingMode,
   BuffetTierId,
   BusinessModelId,
   CartItem,
@@ -20,6 +21,7 @@ import {
   calcMovingAverageCost,
   calcOrderFinancials,
   calcStocktakeVariance,
+  isBuffetModel,
 } from './engine/calculations';
 import {
   loadQrRequests,
@@ -40,6 +42,7 @@ import { PlaybookView } from './components/Playbook/PlaybookView';
 import { ReceiptPrintModal } from './components/POS/ReceiptPrintModal';
 import { CustomerQrOrderView } from './components/POS/CustomerQrOrderView';
 import { BatchStockInLine } from './components/Inventory/BarcodeStockInModal';
+import { BarcodeTrayOutModal } from './components/Inventory/BarcodeTrayOutModal';
 
 export function App() {
   // Chế độ giao diện điện thoại cho khách quét QR tại bàn (?qr_order=1&model=...&table=...)
@@ -74,9 +77,17 @@ function PosApplication() {
     loadQrRequests(initialActiveModel ?? 'buffet')
   );
   const [activeTab, setActiveTab] = useState<AppTab>('pos');
+  const [inventorySubTab, setInventorySubTab] = useState<'stock' | 'stock_in' | 'stocktake' | 'history' | undefined>(undefined);
+  const [trayOutOpen, setTrayOutOpen] = useState<boolean>(false);
   const [modelModalOpen, setModelModalOpen] = useState<boolean>(!initialActiveModel);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+  const [globalToast, setGlobalToast] = useState<string | null>(null);
+
+  const showGlobalToast = (msg: string) => {
+    setGlobalToast(msg);
+    setTimeout(() => setGlobalToast(null), 3000);
+  };
 
   const model = BUSINESS_MODEL_MAP[state.modelId];
 
@@ -159,7 +170,7 @@ function PosApplication() {
       let nextCart = [...targetTable.cart, ...req.items];
       let nextTier = targetTable.buffetTier;
 
-      if (prev.modelId === 'buffet' && req.requestUpgradeTier) {
+      if (isBuffetModel(prev.modelId) && req.requestUpgradeTier) {
         nextTier = req.requestUpgradeTier;
         const tierCfg = prev.buffetTiers?.find((t) => t.id === req.requestUpgradeTier);
         const adultItem = prev.menuItems.find(
@@ -246,7 +257,7 @@ function PosApplication() {
     const menuMap = new Map(state.menuItems.map((m) => [m.id, m]));
     const fin = calcOrderFinancials(payload.items, payload.discountAmount, payload.channel, menuMap, ingMap);
 
-    const isBuffet = state.modelId === 'buffet';
+    const isBuffet = isBuffetModel(state.modelId);
     const totalCogs = isBuffet
       ? payload.items.reduce((s, c) => s + c.unitCogs * c.quantity, 0)
       : fin.totalCogs;
@@ -517,7 +528,7 @@ function PosApplication() {
         if (val === undefined || !Number.isFinite(val)) return ing;
         return { ...ing, currentStock: Math.max(0, Math.round(val * 100) / 100) };
       }),
-      buffetClosingCounts: prev.modelId === 'buffet' ? { ...prev.buffetClosingCounts, ...actualCounts } : prev.buffetClosingCounts,
+      buffetClosingCounts: isBuffetModel(prev.modelId) ? { ...prev.buffetClosingCounts, ...actualCounts } : prev.buffetClosingCounts,
       stocktakes: [record, ...prev.stocktakes].slice(0, 30),
       stockMovements: [...adjustMovements, ...prev.stockMovements].slice(0, 200),
     }));
@@ -539,6 +550,64 @@ function PosApplication() {
           : ing
       ),
     }));
+  };
+
+  // Quét xuất bịch nguyên từ tủ đông ra quầy Buffet -> trừ kho & tính thẳng vào chi phí ngày
+  const handleCommitTrayOut = (
+    lines: { ingredientId: string; usageQty: number; packQty: number; packUnit: string }[],
+    note: string
+  ) => {
+    if (lines.length === 0) return;
+    let totalCost = 0;
+    let totalPacks = 0;
+    updateState((prev) => {
+      const nextIngredients = [...prev.ingredients];
+      const newMovements: StockMovement[] = [];
+      const nowIso = new Date().toISOString();
+
+      for (const line of lines) {
+        const idx = nextIngredients.findIndex((i) => i.id === line.ingredientId);
+        if (idx < 0) continue;
+        const target = nextIngredients[idx];
+        const cost = Math.round(line.usageQty * target.unitCost);
+        totalCost += cost;
+        totalPacks += line.packQty;
+
+        nextIngredients[idx] = {
+          ...target,
+          currentStock: Math.max(0, Math.round((target.currentStock - line.usageQty) * 100) / 100),
+        };
+
+        newMovements.unshift({
+          id: generateId('mv'),
+          createdAt: nowIso,
+          ingredientId: target.id,
+          ingredientName: target.name,
+          type: 'tray_out',
+          qtyChange: -line.usageQty,
+          unitCost: target.unitCost,
+          totalValue: -cost,
+          referenceCode: `XK${String(Math.floor(100 + Math.random() * 900))}`,
+          note: note || `Xuất ${line.packQty} ${line.packUnit} ra quầy Buffet`,
+        });
+      }
+
+      return {
+        ...prev,
+        ingredients: nextIngredients,
+        stockMovements: [...newMovements, ...prev.stockMovements].slice(0, 200),
+      };
+    });
+    showGlobalToast(`Đã xuất ${totalPacks} bịch/gói ra quầy (+${totalCost.toLocaleString('vi-VN')}đ chi phí ngày)!`);
+  };
+
+  const handleChangeBuffetCostingMode = (mode: BuffetCostingMode) => {
+    updateState((prev) => ({ ...prev, buffetCostingMode: mode }));
+  };
+
+  const handleGoToStocktake = () => {
+    setInventorySubTab('stocktake');
+    setActiveTab('inventory');
   };
 
   const handleSaveMenuItem = (item: MenuItem) => {
@@ -644,6 +713,7 @@ function PosApplication() {
               onCompleteOrder={handleCompleteOrder}
               onAcceptQrRequest={handleAcceptQrRequest}
               onRejectQrRequest={handleRejectQrRequest}
+              onOpenTrayOut={() => setTrayOutOpen(true)}
               onShowReceipt={setReceiptOrder}
             />
           )}
@@ -651,8 +721,10 @@ function PosApplication() {
             <InventoryView
               state={state}
               model={model}
+              initialSubTab={inventorySubTab}
               onStockIn={handleStockIn}
               onBatchStockIn={handleBatchStockIn}
+              onOpenTrayOut={() => setTrayOutOpen(true)}
               onRecordSpoilage={handleRecordSpoilage}
               onSaveIngredient={handleSaveIngredient}
               onCommitStocktake={handleCommitStocktake}
@@ -673,6 +745,9 @@ function PosApplication() {
               onReprintOrder={setReceiptOrder}
               onVoidOrder={handleVoidOrder}
               onSaveBuffetClosing={handleSaveBuffetClosing}
+              onChangeBuffetCostingMode={handleChangeBuffetCostingMode}
+              onOpenTrayOut={() => setTrayOutOpen(true)}
+              onGoToStocktake={handleGoToStocktake}
             />
           )}
           {activeTab === 'playbook' && (
@@ -707,6 +782,19 @@ function PosApplication() {
         settings={state.settings}
         onClose={() => setReceiptOrder(null)}
       />
+
+      <BarcodeTrayOutModal
+        open={trayOutOpen}
+        ingredients={state.ingredients}
+        onCommitTrayOut={handleCommitTrayOut}
+        onClose={() => setTrayOutOpen(false)}
+      />
+
+      {globalToast && (
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#1E1B18] text-white px-5 py-2.5 rounded-full shadow-xl text-[13px] font-semibold">
+          {globalToast}
+        </div>
+      )}
     </div>
   );
 }

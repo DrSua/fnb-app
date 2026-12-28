@@ -2,6 +2,7 @@
 
 export type BusinessModelId =
   | 'buffet'
+  | 'buffet_skewer'
   | 'set_combo'
   | 'hotpot_bbq'
   | 'milk_tea'
@@ -10,6 +11,9 @@ export type BusinessModelId =
   | 'take_away'
   | 'rice_noodle'
   | 'cloud_kitchen';
+
+// Phương pháp tính chi phí Buffet: xuất bịch nguyên từ tủ đông ra quầy (quán nhỏ) vs chốt cân cuối ca
+export type BuffetCostingMode = 'tray_issue' | 'periodic_weigh';
 
 export type CostingMethod = 'MAC' | 'FIFO' | 'PERIODIC_PAX' | 'BATCH_BOM';
 
@@ -64,8 +68,8 @@ export interface Ingredient {
   barcode?: string; // Mã vạch EAN-13 / mã nội bộ dùng quét nhập kho
   name: string;
   category: IngredientCategory;
-  usageUnit: 'g' | 'ml' | 'cái' | 'lon' | 'gói' | 'phần';
-  purchaseUnit: 'kg' | 'lít' | 'thùng' | 'hộp' | 'bịch' | 'cái' | 'lon' | 'gói';
+  usageUnit: 'g' | 'ml' | 'cái' | 'lon' | 'gói' | 'phần' | 'bịch' | 'chai';
+  purchaseUnit: 'kg' | 'lít' | 'thùng' | 'hộp' | 'bịch' | 'cái' | 'lon' | 'gói' | 'chai';
   conversionRate: number; // VD: 1 kg = 1000 g -> conversionRate = 1000
   currentStock: number; // Tồn kho thô hiện tại tính theo usageUnit
   openingStock?: number; // Tồn đầu ca (phục vụ chốt cân thực tế Buffet: Đầu + Nhập - Cuối)
@@ -206,6 +210,7 @@ export interface Order {
 
 export type StockMovementType =
   | 'stock_in'
+  | 'tray_out'
   | 'sale_deduct'
   | 'stocktake_adjust'
   | 'spoilage'
@@ -259,7 +264,20 @@ export interface BuffetTierProfitRow {
   status: 'healthy' | 'warning' | 'danger';
 }
 
+export interface BuffetUpgradeDeltaRow {
+  fromTierId: BuffetTierId;
+  toTierId: BuffetTierId;
+  fromTierName: string;
+  toTierName: string;
+  upgradePriceDelta: number; // VD: 79K - 69K = +10.000đ
+  extraCostPerAdultPax: number; // Chi phí rổ nâng cấp chia bình quân / khách nâng vé
+  extraProfitPerAdultPax: number; // Lãi hoặc lỗ thêm khi khách nâng vé
+  isProfitable: boolean;
+}
+
 export interface BuffetShiftProfitResult {
+  costingMode: BuffetCostingMode;
+  trayOutPackCount: number; // Tổng số bịch/gói đã quét xuất từ tủ đông ra quầy hôm nay
   totalTicketRevenue: number;
   totalAddonRevenue: number;
   totalRevenue: number;
@@ -279,6 +297,7 @@ export interface BuffetShiftProfitResult {
   actualCostPerPax: number;
   grossProfitPerPax: number;
   tiers: BuffetTierProfitRow[];
+  upgradeDeltas: BuffetUpgradeDeltaRow[];
 }
 
 export interface StoreSettings {
@@ -305,6 +324,7 @@ export interface StoreState {
   stocktakes: StocktakeRecord[];
   nextQueueNumber: number;
   // Cấu hình & dữ liệu chốt ca riêng cho Buffet Tự Chọn bán theo vé
+  buffetCostingMode?: BuffetCostingMode;
   buffetTiers?: BuffetTierConfig[];
   buffetClosingCounts?: Record<string, number>;
   buffetUseQuickPoolB?: boolean;

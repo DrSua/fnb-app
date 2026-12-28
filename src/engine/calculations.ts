@@ -1,8 +1,11 @@
 import {
+  BuffetCostingMode,
   BuffetShiftProfitResult,
   BuffetTierConfig,
   BuffetTierId,
   BuffetTierProfitRow,
+  BuffetUpgradeDeltaRow,
+  BusinessModelId,
   CartItem,
   DeliveryChannel,
   Ingredient,
@@ -524,6 +527,13 @@ export const BUFFET_TIER_RANK: Record<BuffetTierId, number> = {
 };
 
 /**
+ * Kiểm tra mô hình có phải dạng Buffet Tự Chọn bán theo vé (ăn không giới hạn) hay không.
+ */
+export function isBuffetModel(modelId: BusinessModelId): boolean {
+  return modelId === 'buffet' || modelId === 'buffet_skewer';
+}
+
+/**
  * Kiểm tra một món 0đ trong Buffet tự chọn có được gọi miễn phí với hạng vé hiện tại của bàn không.
  */
 export function isDishUnlockedForTier(
@@ -558,17 +568,19 @@ export interface BuffetShiftProfitInput {
   tiers: BuffetTierConfig[];
   closingCounts: Record<string, number>;
   dailyFixedCost: number;
+  costingMode?: BuffetCostingMode;
   useQuickPoolB?: boolean;
   poolBAllowancePerPax?: number;
 }
 
 /**
- * Tính lợi nhuận THỰC TẾ của mô hình Buffet Tự Chọn bán theo vé nhiều hạng bằng
- * phương pháp "Chốt cân cuối ca (Đầu + Nhập - Cuối) + Phân bổ Rổ Chi Phí Theo Hạng Vé":
- * - Rổ 1 (Standard): Heo, gà, viên lẩu, rau/lẩu -> chia cho toàn bộ khách quy đổi (199K + 289K + 399K)
- * - Rổ 2 (Premium): Bò Mỹ, tôm sú, mực, hàu -> chỉ chia cho khách vé 289K + 399K
- * - Rổ 3 (VIP): Bò Wagyu, sashimi cá hồi, tôm càng xanh -> chỉ tính cho khách vé 399K
- * - Trẻ em quy đổi = 0.5 người lớn (tính công bằng giữa các hạng vé).
+ * Tính lợi nhuận THỰC TẾ của mô hình Buffet Tự Chọn bán theo vé nhiều hạng.
+ * Hỗ trợ 2 chế độ:
+ * 1) 'tray_issue' (Khuyên dùng quán nhỏ 69K–79K viên chiên / lẩu viên nhiều món lẻ):
+ *    Quét mã xuất bịch nguyên từ tủ đông ra quầy = tính ngay vào chi phí ngày (không cần cân 100 khay lẻ).
+ *    Hàng cuối ngày dư trên khay chuyển sang mai bán tiếp; tồn kho chỉ quản lý hàng nguyên bịch trong tủ.
+ * 2) 'periodic_weigh' (Buffet lớn 199K–399K ít nhóm nguyên liệu đắt tiền):
+ *    Chốt cân cuối ca theo công thức Đầu ca + Nhập trong ca - Cuối ca.
  */
 export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShiftProfitResult {
   const {
@@ -578,9 +590,12 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
     tiers,
     closingCounts,
     dailyFixedCost,
+    costingMode = 'periodic_weigh',
     useQuickPoolB = false,
     poolBAllowancePerPax = 18000,
   } = input;
+
+  const ingMap = new Map(ingredients.map((i) => [i.id, i]));
 
   const tierStats: Record<
     BuffetTierId,
@@ -618,39 +633,60 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
   const eqAll = eqStd + eqPre + eqVip;
   const eqPrePlusVip = eqPre + eqVip;
 
-  // Tổng số lượng nhập trong ca theo từng nguyên liệu
-  const purchasedByIng = new Map<string, number>();
-  for (const mv of stockMovements) {
-    if (mv.type === 'stock_in' && mv.qtyChange > 0) {
-      purchasedByIng.set(mv.ingredientId, (purchasedByIng.get(mv.ingredientId) ?? 0) + mv.qtyChange);
-    }
-  }
-
   let poolStandardCost = 0;
   let poolPremiumCost = 0;
   let poolVipCost = 0;
+  let trayOutPackCount = 0;
 
-  for (const ing of ingredients) {
-    if (!ing.buffetPool || ing.buffetPool === 'addon_direct') continue;
+  if (costingMode === 'tray_issue') {
+    // Chế độ xuất bịch tủ đông ra quầy = tính ngay chi phí trong ngày
+    for (const mv of stockMovements) {
+      if (mv.type !== 'tray_out') continue;
+      const ing = ingMap.get(mv.ingredientId);
+      const qty = Math.abs(mv.qtyChange);
+      const cost =
+        mv.totalValue !== 0
+          ? Math.abs(mv.totalValue)
+          : qty * (ing?.unitCost ?? mv.unitCost);
+      trayOutPackCount += qty;
 
-    // Chế độ chốt nhanh 5 phút: bỏ qua cân rổ rau/lẩu/tráng miệng giá trị thấp, thay bằng định mức/khách
-    if (useQuickPoolB && ing.buffetPool === 'pool_standard' && ing.costingRule === 'allocated_overhead') {
-      continue;
+      const pool = ing?.buffetPool ?? 'pool_standard';
+      if (pool === 'pool_premium') poolPremiumCost += cost;
+      else if (pool === 'pool_vip') poolVipCost += cost;
+      else if (pool === 'pool_standard') poolStandardCost += cost;
+      else addonDirectCost += cost;
+    }
+  } else {
+    // Chế độ chốt cân cuối ca (Đầu + Nhập - Cuối)
+    const purchasedByIng = new Map<string, number>();
+    for (const mv of stockMovements) {
+      if (mv.type === 'stock_in' && mv.qtyChange > 0) {
+        purchasedByIng.set(mv.ingredientId, (purchasedByIng.get(mv.ingredientId) ?? 0) + mv.qtyChange);
+      }
     }
 
-    const opening = ing.openingStock ?? ing.currentStock;
-    const purchased = purchasedByIng.get(ing.id) ?? 0;
-    const closing = closingCounts[ing.id] !== undefined ? closingCounts[ing.id] : ing.currentStock;
-    const actualUsedQty = Math.max(0, opening + purchased - Math.max(0, closing));
-    const actualValue = actualUsedQty * ing.unitCost;
+    for (const ing of ingredients) {
+      if (!ing.buffetPool || ing.buffetPool === 'addon_direct') continue;
 
-    if (ing.buffetPool === 'pool_standard') poolStandardCost += actualValue;
-    else if (ing.buffetPool === 'pool_premium') poolPremiumCost += actualValue;
-    else if (ing.buffetPool === 'pool_vip') poolVipCost += actualValue;
-  }
+      // Chế độ chốt nhanh 5 phút: bỏ qua cân rổ rau/lẩu/tráng miệng giá trị thấp, thay bằng định mức/khách
+      if (useQuickPoolB && ing.buffetPool === 'pool_standard' && ing.costingRule === 'allocated_overhead') {
+        continue;
+      }
 
-  if (useQuickPoolB) {
-    poolStandardCost += eqAll * Math.max(0, poolBAllowancePerPax);
+      const opening = ing.openingStock ?? ing.currentStock;
+      const purchased = purchasedByIng.get(ing.id) ?? 0;
+      const closing = closingCounts[ing.id] !== undefined ? closingCounts[ing.id] : ing.currentStock;
+      const actualUsedQty = Math.max(0, opening + purchased - Math.max(0, closing));
+      const actualValue = actualUsedQty * ing.unitCost;
+
+      if (ing.buffetPool === 'pool_standard') poolStandardCost += actualValue;
+      else if (ing.buffetPool === 'pool_premium') poolPremiumCost += actualValue;
+      else if (ing.buffetPool === 'pool_vip') poolVipCost += actualValue;
+    }
+
+    if (useQuickPoolB) {
+      poolStandardCost += eqAll * Math.max(0, poolBAllowancePerPax);
+    }
   }
 
   // Phân bổ đơn giá mỗi rổ theo đúng lượng khách quy đổi được ăn rổ đó
@@ -670,6 +706,9 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
     vip: eqVip,
   };
 
+  const healthyMax = costingMode === 'tray_issue' ? 42 : 38;
+  const warningMax = costingMode === 'tray_issue' ? 48 : 43;
+
   const tierRows: BuffetTierProfitRow[] = tiers.map((tier) => {
     const st = tierStats[tier.id];
     const eq = eqMap[tier.id];
@@ -682,7 +721,7 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
     const grossProfit = Math.round(st.ticketRevenue - allocatedCost);
     const foodCostPercent = st.ticketRevenue > 0 ? (allocatedCost / st.ticketRevenue) * 100 : 0;
     const status: BuffetTierProfitRow['status'] =
-      foodCostPercent <= 38 ? 'healthy' : foodCostPercent <= 43 ? 'warning' : 'danger';
+      foodCostPercent <= healthyMax ? 'healthy' : foodCostPercent <= warningMax ? 'warning' : 'danger';
 
     return {
       tierId: tier.id,
@@ -699,6 +738,28 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
       status,
     };
   });
+
+  // Phân tích hiệu quả chênh lệch nâng hạng vé (VD: nâng từ 69K lên 79K (+10K) có thực sự có lãi thêm không?)
+  const upgradeDeltas: BuffetUpgradeDeltaRow[] = [];
+  for (let i = 0; i < tiers.length - 1; i++) {
+    const prevTier = tiers[i];
+    const nextTier = tiers[i + 1];
+    const prevRow = tierRows[i];
+    const nextRow = tierRows[i + 1];
+    const upgradePriceDelta = nextTier.adultPrice - prevTier.adultPrice;
+    const extraCostPerAdultPax = Math.max(0, Math.round(nextRow.costPerAdultPax - prevRow.costPerAdultPax));
+    const extraProfitPerAdultPax = upgradePriceDelta - extraCostPerAdultPax;
+    upgradeDeltas.push({
+      fromTierId: prevTier.id,
+      toTierId: nextTier.id,
+      fromTierName: prevTier.shortName,
+      toTierName: nextTier.shortName,
+      upgradePriceDelta,
+      extraCostPerAdultPax,
+      extraProfitPerAdultPax,
+      isProfitable: extraProfitPerAdultPax >= 0,
+    });
+  }
 
   const totalTicketRevenue = Math.round(
     tierStats.standard.ticketRevenue + tierStats.premium.ticketRevenue + tierStats.vip.ticketRevenue
@@ -717,6 +778,8 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
   const actualFoodCostPercent = totalRevenue > 0 ? (totalActualCogs / totalRevenue) * 100 : 0;
 
   return {
+    costingMode,
+    trayOutPackCount: Math.round(trayOutPackCount * 100) / 100,
     totalTicketRevenue,
     totalAddonRevenue: Math.round(totalAddonRevenue),
     totalRevenue,
@@ -725,7 +788,7 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
     poolVipCost: Math.round(poolVipCost),
     addonDirectCost: Math.round(addonDirectCost),
     unallocatedOverflowCost: Math.round(unallocatedOverflowCost),
-    quickVegAllowanceUsed: useQuickPoolB,
+    quickVegAllowanceUsed: costingMode === 'periodic_weigh' && useQuickPoolB,
     totalActualCogs,
     totalGrossProfit,
     netProfitAfterFixed,
@@ -736,5 +799,6 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
     actualCostPerPax: eqAll > 0 ? Math.round((poolStandardCost + poolPremiumCost + poolVipCost) / eqAll) : 0,
     grossProfitPerPax: eqAll > 0 ? Math.round((totalTicketRevenue - (poolStandardCost + poolPremiumCost + poolVipCost)) / eqAll) : 0,
     tiers: tierRows,
+    upgradeDeltas,
   };
 }

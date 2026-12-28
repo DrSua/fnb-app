@@ -1,4 +1,5 @@
 import {
+  BuffetCostingMode,
   BuffetTierConfig,
   BuffetTierId,
   BusinessModelId,
@@ -13,7 +14,7 @@ import {
   StoreState,
   TableEntity,
 } from '../types/fnb';
-import { calcItemCostBreakdown, calcOrderFinancials } from '../engine/calculations';
+import { calcItemCostBreakdown, calcOrderFinancials, isBuffetModel } from '../engine/calculations';
 import { BUSINESS_MODEL_MAP } from './models';
 
 function isoDaysFromNow(days: number): string {
@@ -59,10 +60,34 @@ export const DEFAULT_BUFFET_TIERS: BuffetTierConfig[] = [
   },
 ];
 
+export const SKEWER_BUFFET_TIERS: BuffetTierConfig[] = [
+  {
+    id: 'standard',
+    name: 'Vé Buffet Viên Chiên (69K)',
+    shortName: 'Vé 69K',
+    adultPrice: 69000,
+    childPrice: 39000,
+    targetCostPerAdult: 25000,
+    color: '#D95D39',
+    highlights: 'Ăn thỏa thích 40+ loại viên chiên, xúc xích, phô mai que & sốt chấm',
+  },
+  {
+    id: 'premium',
+    name: 'Vé Viên Chiên + Lẩu Viên (79K)',
+    shortName: 'Vé 79K',
+    adultPrice: 79000,
+    childPrice: 49000,
+    targetCostPerAdult: 33000,
+    color: '#1F7A5A',
+    highlights: 'Toàn bộ quầy viên chiên + Thêm nồi lẩu Thái/Tomyum, mì, rau nấm & viên thả lẩu (+10K)',
+  },
+];
+
 function defaultSettings(modelId: BusinessModelId): StoreSettings {
   const meta = BUSINESS_MODEL_MAP[modelId];
   const names: Record<BusinessModelId, string> = {
     buffet: 'Buffet Tự Chọn Lửa Hồng',
+    buffet_skewer: 'Buffet Viên Chiên Xiên Que 69K',
     set_combo: 'Lẩu & Nướng Set Combo',
     hotpot_bbq: 'Lẩu & Nướng Phố Đêm',
     milk_tea: 'Tiệm Trà Sữa Mộc Trà',
@@ -74,6 +99,7 @@ function defaultSettings(modelId: BusinessModelId): StoreSettings {
   };
   const fixedCosts: Record<BusinessModelId, number> = {
     buffet: 4500000,
+    buffet_skewer: 950000,
     set_combo: 3200000,
     hotpot_bbq: 2800000,
     milk_tea: 1200000,
@@ -112,7 +138,7 @@ function defaultChannels(modelId: BusinessModelId): DeliveryChannel[] {
       { id: 'shopee', name: 'ShopeeFood', orderType: 'delivery', commissionPercent: 22, color: '#EE4D2D' },
     ];
   }
-  if (modelId === 'buffet') {
+  if (modelId === 'buffet' || modelId === 'buffet_skewer') {
     return [
       { id: 'dine_in', name: 'Tại quán (Buffet vé)', orderType: 'dine_in', commissionPercent: 0, color: '#D95D39' },
     ];
@@ -126,7 +152,7 @@ function defaultChannels(modelId: BusinessModelId): DeliveryChannel[] {
 }
 
 function makeTables(modelId: BusinessModelId): TableEntity[] {
-  if (modelId === 'buffet') {
+  if (modelId === 'buffet' || modelId === 'buffet_skewer') {
     return [
       { id: 't1', name: 'Bàn 01', zone: 'Tầng 1', seats: 4, status: 'available', buffetMinutesLimit: 90, cart: [] },
       { id: 't2', name: 'Bàn 02', zone: 'Tầng 1', seats: 4, status: 'available', buffetMinutesLimit: 90, cart: [] },
@@ -176,6 +202,8 @@ interface RawSeedBlueprint {
   }[];
   buffetTiers?: BuffetTierConfig[];
   buffetClosingCounts?: Record<string, number>;
+  trayOutSeeds?: { ingredientId: string; qty: number; minutesAgo: number; note?: string }[];
+  buffetCostingMode?: BuffetCostingMode;
 }
 
 function getBlueprint(modelId: BusinessModelId): RawSeedBlueprint {
@@ -283,7 +311,80 @@ function getBlueprint(modelId: BusinessModelId): RawSeedBlueprint {
         ],
       };
 
-    // ============ MÔ HÌNH 2: LẨU / NƯỚNG SET & COMBO (đổi tên chuẩn từ Buffet cũ) ============
+    // ============ MÔ HÌNH 2: BUFFET VIÊN CHIÊN / LẨU VIÊN (69K–79K, QUÉT XUẤT BỊCH TỦ ĐÔNG) ============
+    case 'buffet_skewer':
+      return {
+        buffetTiers: SKEWER_BUFFET_TIERS,
+        buffetCostingMode: 'tray_issue',
+        ingredients: [
+          // RỔ 1 — Quầy viên chiên chung (Vé 69K + 79K). Đơn vị tồn kho chỉ tính BỊCH/CAN NGUYÊN trong tủ đông!
+          { id: 'sk_fish', sku: 'VC-CV', barcode: '200010000011', name: 'Cá viên chiên (bịch 1kg)', category: 'fresh', usageUnit: 'bịch', purchaseUnit: 'bịch', conversionRate: 1, currentStock: 18, minStock: 6, unitCost: 62000, yieldPercent: 100, expiryDate: isoDaysFromNow(25), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+          { id: 'sk_beef', sku: 'VC-BV', barcode: '200010000028', name: 'Bò viên gân & Tôm viên (bịch 1kg)', category: 'fresh', usageUnit: 'bịch', purchaseUnit: 'bịch', conversionRate: 1, currentStock: 14, minStock: 5, unitCost: 78000, yieldPercent: 100, expiryDate: isoDaysFromNow(25), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+          { id: 'sk_sausage', sku: 'VC-XX', barcode: '200010000035', name: 'Xúc xích hồ lô & Đức (bịch 500g)', category: 'fresh', usageUnit: 'bịch', purchaseUnit: 'bịch', conversionRate: 1, currentStock: 16, minStock: 5, unitCost: 55000, yieldPercent: 100, expiryDate: isoDaysFromNow(20), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+          { id: 'sk_cheese', sku: 'VC-PMQ', barcode: '200010000042', name: 'Phô mai que & Chả cá cốm (bịch 500g)', category: 'fresh', usageUnit: 'bịch', purchaseUnit: 'bịch', conversionRate: 1, currentStock: 6, minStock: 8, unitCost: 68000, yieldPercent: 100, expiryDate: isoDaysFromNow(18), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+          { id: 'sk_crab', sku: 'VC-TC', barcode: '200010000059', name: 'Thanh cua & Hồ lô xiên que (bịch 500g)', category: 'fresh', usageUnit: 'bịch', purchaseUnit: 'bịch', conversionRate: 1, currentStock: 12, minStock: 4, unitCost: 52000, yieldPercent: 100, expiryDate: isoDaysFromNow(22), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+          { id: 'sk_oil', sku: 'VC-DAU', barcode: '200010000066', name: 'Dầu chiên + Sốt chấm tổng hợp (chai 2L)', category: 'condiment', usageUnit: 'chai', purchaseUnit: 'chai', conversionRate: 1, currentStock: 9, minStock: 3, unitCost: 72000, yieldPercent: 100, expiryDate: isoDaysFromNow(90), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+
+          // RỔ 2 — Riêng cho khách nâng cấp Lẩu Viên +10K (Vé 79K)
+          { id: 'sk_broth', sku: 'LV-COT', barcode: '8936012349911', name: 'Cốt lẩu Thái Tomyum (gói 200g)', category: 'condiment', usageUnit: 'gói', purchaseUnit: 'gói', conversionRate: 1, currentStock: 26, minStock: 8, unitCost: 18000, yieldPercent: 100, expiryDate: isoDaysFromNow(60), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
+          { id: 'sk_tofu', sku: 'LV-DH', barcode: '200010000080', name: 'Đậu hũ phô mai & Viên trứng nhím (bịch 500g)', category: 'fresh', usageUnit: 'bịch', purchaseUnit: 'bịch', conversionRate: 1, currentStock: 11, minStock: 4, unitCost: 64000, yieldPercent: 100, expiryDate: isoDaysFromNow(20), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
+          { id: 'sk_noodle_veg', sku: 'LV-MR', barcode: '200010000097', name: 'Combo Mì gói + Rau nấm thả lẩu (bịch)', category: 'fresh', usageUnit: 'bịch', purchaseUnit: 'bịch', conversionRate: 1, currentStock: 10, minStock: 4, unitCost: 35000, yieldPercent: 100, expiryDate: isoDaysFromNow(2), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
+
+          // Đồ uống bán riêng ngoài vé
+          { id: 'sk_tea', sku: 'VC-TT', barcode: '8934588033315', name: 'Trà tắc khổng lồ (ly pha sẵn)', category: 'beverage', usageUnit: 'phần', purchaseUnit: 'bịch', conversionRate: 20, currentStock: 85, minStock: 20, unitCost: 4500, yieldPercent: 100, expiryDate: isoDaysFromNow(2), costingRule: 'unit_direct', buffetPool: 'addon_direct' },
+          { id: 'sk_coke', sku: 'VC-NC', barcode: '8935049501016', name: 'Nước ngọt lon các loại', category: 'beverage', usageUnit: 'lon', purchaseUnit: 'thùng', conversionRate: 24, currentStock: 72, minStock: 24, unitCost: 8500, yieldPercent: 100, expiryDate: isoDaysFromNow(120), costingRule: 'unit_direct', buffetPool: 'addon_direct' },
+        ],
+        menuItems: [
+          // 4 loại vé
+          { id: 'skv_69_a', name: 'Vé Buffet Viên Chiên (Người lớn)', category: 'Vé Buffet', price: 69000, imageEmoji: '🍡', description: 'Ăn thỏa thích 40+ loại viên chiên tại quầy', active: true, isBuffetPackage: true, buffetTierId: 'standard', recipe: [], takeawayPackaging: [] },
+          { id: 'skv_69_c', name: 'Vé Viên Chiên (Trẻ em)', category: 'Vé Buffet', price: 39000, imageEmoji: '🧒', description: 'Dưới 1m3 (quy đổi 0,5 khách lớn)', active: true, isBuffetPackage: true, buffetTierId: 'standard', isChildTicket: true, recipe: [], takeawayPackaging: [] },
+          { id: 'skv_79_a', name: 'Vé Viên Chiên + Lẩu Viên (NL)', category: 'Vé Buffet', price: 79000, imageEmoji: '🍲', description: 'Thêm nồi lẩu Thái + mì + rau nấm (+10K)', active: true, isBuffetPackage: true, buffetTierId: 'premium', recipe: [], takeawayPackaging: [] },
+          { id: 'skv_79_c', name: 'Vé + Lẩu Viên (Trẻ em)', category: 'Vé Buffet', price: 49000, imageEmoji: '🧒', description: 'Dưới 1m3 (quy đổi 0,5 khách lớn)', active: true, isBuffetPackage: true, buffetTierId: 'premium', isChildTicket: true, recipe: [], takeawayPackaging: [] },
+
+          // Món 0đ quầy tự chọn (mở khóa theo vé 69K / 79K)
+          { id: 'sk0_mix', name: 'Rổ viên chiên thập cẩm', category: 'Quầy Viên Chiên', price: 0, imageEmoji: '🍢', description: 'Cá viên, bò viên, tôm viên, xúc xích', active: true, isBuffetIncluded: true, buffetTierRequired: 'standard', recipe: [], takeawayPackaging: [] },
+          { id: 'sk0_cheese', name: 'Phô mai que & Chả cá cốm', category: 'Quầy Viên Chiên', price: 0, imageEmoji: '🧀', description: 'Lấy thoải mái tại line nóng', active: true, isBuffetIncluded: true, buffetTierRequired: 'standard', recipe: [], takeawayPackaging: [] },
+          { id: 'sk0_sausage', name: 'Xúc xích hồ lô & Thanh cua', category: 'Quầy Viên Chiên', price: 0, imageEmoji: '🌭', description: 'Chiên mới liên tục mỗi 15 phút', active: true, isBuffetIncluded: true, buffetTierRequired: 'standard', recipe: [], takeawayPackaging: [] },
+          { id: 'sk0_sauce', name: 'Sốt tương ớt / Mayonnaise / Phô mai', category: 'Quầy Viên Chiên', price: 0, imageEmoji: '🥣', description: 'Tự chọn tại quầy gia vị', active: true, isBuffetIncluded: true, buffetTierRequired: 'standard', recipe: [], takeawayPackaging: [] },
+
+          { id: 'sk0_hotpot', name: 'Nồi lẩu Thái Tomyum (thả viên)', category: 'Thêm Lẩu Viên (+10K)', price: 0, imageEmoji: '🍲', description: 'Chỉ mở cho Vé + Lẩu Viên 79K', active: true, isBuffetIncluded: true, buffetTierRequired: 'premium', recipe: [], takeawayPackaging: [] },
+          { id: 'sk0_tofu', name: 'Đậu hũ phô mai & Trứng nhím', category: 'Thêm Lẩu Viên (+10K)', price: 0, imageEmoji: '🥟', description: 'Chỉ mở cho Vé + Lẩu Viên 79K', active: true, isBuffetIncluded: true, buffetTierRequired: 'premium', recipe: [], takeawayPackaging: [] },
+          { id: 'sk0_noodle', name: 'Mì gói & Rau nấm thả lẩu', category: 'Thêm Lẩu Viên (+10K)', price: 0, imageEmoji: '🥬', description: 'Chỉ mở cho Vé + Lẩu Viên 79K', active: true, isBuffetIncluded: true, buffetTierRequired: 'premium', recipe: [], takeawayPackaging: [] },
+
+          // Đồ uống ngoài vé
+          { id: 'sk_add_tea', name: 'Trà tắc khổng lồ (700ml)', category: 'Đồ uống', price: 15000, imageEmoji: '🍋', description: 'Mát lạnh giải ngấy', active: true, recipe: [{ ingredientId: 'sk_tea', qty: 1 }], takeawayPackaging: [] },
+          { id: 'sk_add_coke', name: 'Nước ngọt lon ướp lạnh', category: 'Đồ uống', price: 20000, imageEmoji: '🥤', description: 'Coca / Pepsi / Sprite', active: true, recipe: [{ ingredientId: 'sk_coke', qty: 1 }], takeawayPackaging: [] },
+        ],
+        // Tổng 35 NL + 6 TE = 38 khách quy đổi (69K: 20 NL + 4 TE = 22 eq; 79K: 15 NL + 2 TE = 16 eq)
+        sampleOrders: [
+          { channelId: 'dine_in', minutesAgo: 195, pax: 6, tableName: 'Bàn 01', paymentMethod: 'cash', lines: [{ menuItemId: 'skv_69_a', qty: 6 }, { menuItemId: 'sk_add_tea', qty: 6 }] },
+          { channelId: 'dine_in', minutesAgo: 165, pax: 7, tableName: 'Bàn 03', paymentMethod: 'vietqr', lines: [{ menuItemId: 'skv_69_a', qty: 5 }, { menuItemId: 'skv_69_c', qty: 2 }, { menuItemId: 'sk_add_coke', qty: 4 }] },
+          { channelId: 'dine_in', minutesAgo: 130, pax: 6, tableName: 'Bàn 04', paymentMethod: 'vietqr', lines: [{ menuItemId: 'skv_69_a', qty: 5 }, { menuItemId: 'skv_69_c', qty: 1 }, { menuItemId: 'sk_add_tea', qty: 5 }] },
+          { channelId: 'dine_in', minutesAgo: 105, pax: 5, tableName: 'Bàn 06', paymentMethod: 'cash', lines: [{ menuItemId: 'skv_69_a', qty: 4 }, { menuItemId: 'skv_69_c', qty: 1 }] },
+          { channelId: 'dine_in', minutesAgo: 80, pax: 9, tableName: 'Bàn 07', paymentMethod: 'vietqr', lines: [{ menuItemId: 'skv_79_a', qty: 8 }, { menuItemId: 'skv_79_c', qty: 1 }, { menuItemId: 'sk_add_tea', qty: 8 }] },
+          { channelId: 'dine_in', minutesAgo: 45, pax: 8, tableName: 'Bàn 08', paymentMethod: 'card_ewallet', lines: [{ menuItemId: 'skv_79_a', qty: 7 }, { menuItemId: 'skv_79_c', qty: 1 }, { menuItemId: 'sk_add_coke', qty: 6 }] },
+        ],
+        // Hàng nguyên bịch đã quét xuất từ tủ đông ra quầy hôm nay (tính thẳng vào chi phí ngày!)
+        // Rổ 1 = 959.000đ / 38 eq = 25.237đ/eq (36,6% trên vé 69K - Xanh!)
+        // Rổ 2 = 135.000đ / 16 eq = 8.438đ/eq vs nâng vé +10.000đ -> Lãi thêm +1.562đ/khách (42,6% vàng nhẹ trên vé 79K!)
+        trayOutSeeds: [
+          { ingredientId: 'sk_fish', qty: 4, minutesAgo: 210, note: 'Xuất tủ đông đầu ca sáng' },
+          { ingredientId: 'sk_beef', qty: 3, minutesAgo: 205, note: 'Xuất tủ đông đầu ca sáng' },
+          { ingredientId: 'sk_sausage', qty: 3, minutesAgo: 150, note: 'Châm thêm khay giờ trưa' },
+          { ingredientId: 'sk_cheese', qty: 2, minutesAgo: 120, note: 'Châm thêm khay chiều' },
+          { ingredientId: 'sk_crab', qty: 2, minutesAgo: 90, note: 'Châm thêm khay tối' },
+          { ingredientId: 'sk_oil', qty: 1, minutesAgo: 220, note: 'Thay dầu chiên + sốt mới' },
+          { ingredientId: 'sk_broth', qty: 2, minutesAgo: 110, note: 'Mở cốt lẩu Thái bàn nâng vé 79K' },
+          { ingredientId: 'sk_tofu', qty: 1, minutesAgo: 95, note: 'Xuất quầy lẩu viên 79K' },
+          { ingredientId: 'sk_noodle_veg', qty: 1, minutesAgo: 85, note: 'Xuất rau nấm + mì thả lẩu' },
+        ],
+        activeTableSeeds: [
+          { tableId: 't2', pax: 4, adultPax: 4, childPax: 0, buffetTier: 'standard', minutesAgo: 38, lines: [{ menuItemId: 'skv_69_a', qty: 4 }, { menuItemId: 'sk_add_tea', qty: 4 }] },
+          { tableId: 't5', pax: 5, adultPax: 4, childPax: 1, buffetTier: 'premium', minutesAgo: 24, lines: [{ menuItemId: 'skv_79_a', qty: 4 }, { menuItemId: 'skv_79_c', qty: 1 }] },
+        ],
+      };
+
+    // ============ MÔ HÌNH 3: LẨU / NƯỚNG SET & COMBO (đổi tên chuẩn từ Buffet cũ) ============
     case 'set_combo':
       return {
         ingredients: [
@@ -594,7 +695,13 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
       stockMovements: [],
       stocktakes: [],
       nextQueueNumber: 1,
-      buffetTiers: modelId === 'buffet' ? DEFAULT_BUFFET_TIERS : undefined,
+      buffetCostingMode: modelId === 'buffet_skewer' ? 'tray_issue' : modelId === 'buffet' ? 'periodic_weigh' : undefined,
+      buffetTiers:
+        modelId === 'buffet'
+          ? DEFAULT_BUFFET_TIERS
+          : modelId === 'buffet_skewer'
+          ? SKEWER_BUFFET_TIERS
+          : undefined,
       buffetClosingCounts: modelId === 'buffet' ? {} : undefined,
       buffetUseQuickPoolB: false,
       buffetPoolBAllowancePerPax: 18000,
@@ -635,7 +742,7 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
 
       // Trong Buffet tự chọn, giá vốn vé tạm tính theo ngân sách hạng vé (trẻ em 50%)
       let unitCogs = bd.totalCogs;
-      if (modelId === 'buffet' && m.isBuffetPackage && m.buffetTierId) {
+      if (isBuffetModel(modelId) && m.isBuffetPackage && m.buffetTierId) {
         const tier = tierMap.get(m.buffetTierId);
         if (tier) {
           unitCogs = Math.round(tier.targetCostPerAdult * (m.isChildTicket ? 0.5 : 1));
@@ -665,7 +772,7 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
     const fin = calcOrderFinancials(cartItems, seed.discountAmount ?? 0, channel, menuMap, ingMap);
     // Nếu là vé Buffet tự chọn (không có recipe cứng), lấy tổng giá vốn tạm tính theo hạng vé
     const totalCogs =
-      modelId === 'buffet'
+      isBuffetModel(modelId)
         ? cartItems.reduce((s, c) => s + c.unitCogs * c.quantity, 0)
         : fin.totalCogs;
     const grossProfit = fin.finalTotal - totalCogs;
@@ -737,7 +844,7 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
           if (!m) return null;
           const bd = calcItemCostBreakdown(m, ingMap, { orderType: 'dine_in', effectivePrice: m.price });
           let unitCogs = bd.totalCogs;
-          if (modelId === 'buffet' && m.isBuffetPackage && m.buffetTierId) {
+          if (isBuffetModel(modelId) && m.isBuffetPackage && m.buffetTierId) {
             const tier = tierMap.get(m.buffetTierId);
             if (tier) unitCogs = Math.round(tier.targetCostPerAdult * (m.isChildTicket ? 0.5 : 1));
           }
@@ -760,6 +867,27 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
     }
   }
 
+  // Nạp lịch sử quét xuất bịch nguyên từ tủ đông ra quầy cho mô hình Buffet Viên Chiên 69K–79K
+  if (bp.trayOutSeeds) {
+    for (const [i, tSeed] of bp.trayOutSeeds.entries()) {
+      const ing = ingMap.get(tSeed.ingredientId);
+      if (!ing) continue;
+      const cost = Math.round(tSeed.qty * ing.unitCost);
+      stockMovements.unshift({
+        id: `mv_tray_seed_${i}`,
+        createdAt: isoMinutesAgo(tSeed.minutesAgo),
+        ingredientId: ing.id,
+        ingredientName: ing.name,
+        type: 'tray_out',
+        qtyChange: -tSeed.qty,
+        unitCost: ing.unitCost,
+        totalValue: -cost,
+        referenceCode: `XK${String(101 + i)}`,
+        note: tSeed.note || `Xuất ${tSeed.qty} ${ing.usageUnit} ra quầy Buffet`,
+      });
+    }
+  }
+
   return {
     modelId,
     settings,
@@ -768,9 +896,10 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
     tables,
     channels,
     orders,
-    stockMovements: stockMovements.slice(0, 40),
+    stockMovements: stockMovements.slice(0, 60),
     stocktakes: [],
     nextQueueNumber: queue,
+    buffetCostingMode: bp.buffetCostingMode ?? (modelId === 'buffet' ? 'periodic_weigh' : undefined),
     buffetTiers: bp.buffetTiers,
     buffetClosingCounts: bp.buffetClosingCounts,
     buffetUseQuickPoolB: false,

@@ -6,6 +6,7 @@ import {
   EyeOff,
   Lock,
   Minus,
+  PackageMinus,
   Plus,
   QrCode,
   Search,
@@ -30,6 +31,7 @@ import {
 import {
   calcItemCostBreakdown,
   calcOrderFinancials,
+  isBuffetModel,
   isDishUnlockedForTier,
 } from '../../engine/calculations';
 import {
@@ -72,6 +74,7 @@ interface POSViewProps {
   }) => Order;
   onAcceptQrRequest: (request: QrOrderRequest) => void;
   onRejectQrRequest: (requestId: string) => void;
+  onOpenTrayOut: () => void;
   onShowReceipt: (order: Order) => void;
 }
 
@@ -83,10 +86,11 @@ export const POSView: React.FC<POSViewProps> = ({
   onCompleteOrder,
   onAcceptQrRequest,
   onRejectQrRequest,
+  onOpenTrayOut,
   onShowReceipt,
 }) => {
   const hasTables = state.tables.length > 0;
-  const isBuffet = model.id === 'buffet';
+  const isBuffet = isBuffetModel(model.id);
   const buffetTiers = state.buffetTiers ?? [];
 
   const [subMode, setSubMode] = useState<'tables' | 'menu'>(hasTables ? 'tables' : 'menu');
@@ -464,6 +468,17 @@ export const POSView: React.FC<POSViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Nút quét xuất bịch tủ đông ra quầy nhanh (chỉ hiện cho Buffet Tự Chọn) */}
+            {isBuffet && (
+              <button
+                type="button"
+                onClick={onOpenTrayOut}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11.5px] font-bold bg-[#D95D39] hover:bg-[#BF4A27] text-white transition-colors whitespace-nowrap"
+                title="Quét mã xuất bịch nguyên từ tủ đông ra quầy Buffet"
+              >
+                <PackageMinus className="w-3.5 h-3.5" /> Xuất quầy
+              </button>
+            )}
             {/* Nút QR Gọi món & Thông báo đơn QR mới */}
             <button
               type="button"
@@ -996,7 +1011,9 @@ export const POSView: React.FC<POSViewProps> = ({
               </div>
               {isBuffet && (
                 <div className="text-[10px] text-[#8C8276] pt-0.5 leading-snug">
-                  * Lãi thực tế 100% tính khi chốt cân cuối ca trong mục Báo cáo &amp; Lãi lỗ.
+                  {state.buffetCostingMode === 'tray_issue'
+                    ? '* Lãi thực tế ngày tính theo tổng bịch quét xuất ra quầy trong Báo cáo.'
+                    : '* Lãi thực tế 100% tính khi chốt cân cuối ca trong Báo cáo & Lãi lỗ.'}
                 </div>
               )}
             </div>

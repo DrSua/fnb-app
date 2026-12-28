@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Download, Eye, Search, TrendingUp } from 'lucide-react';
-import { BusinessModelMeta, Order, StoreState } from '../../types/fnb';
-import { calcMenuEngineering, MenuQuadrant } from '../../engine/calculations';
+import { BuffetCostingMode, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
+import { calcMenuEngineering, isBuffetModel, MenuQuadrant } from '../../engine/calculations';
 import {
   formatCompactVnd,
   formatPercent,
@@ -23,6 +23,9 @@ interface AnalyticsViewProps {
     useQuickPoolB: boolean,
     allowancePerPax: number
   ) => void;
+  onChangeBuffetCostingMode: (mode: BuffetCostingMode) => void;
+  onOpenTrayOut: () => void;
+  onGoToStocktake: () => void;
 }
 
 const QUADRANT_META: Record<MenuQuadrant, { label: string; desc: string; cls: string }> = {
@@ -38,6 +41,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   onReprintOrder,
   onVoidOrder,
   onSaveBuffetClosing,
+  onChangeBuffetCostingMode,
+  onOpenTrayOut,
+  onGoToStocktake,
 }) => {
   const [orderSearch, setOrderSearch] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -123,9 +129,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Bảng tính lợi nhuận thực tế riêng cho Buffet Tự Chọn bán theo vé */}
-      {model.id === 'buffet' && (
-        <BuffetProfitPanel state={state} onSaveClosing={onSaveBuffetClosing} />
+      {/* Bảng tính lợi nhuận thực tế riêng cho Buffet Tự Chọn (hỗ trợ cả 69K–79K xuất bịch & 199K–399K chốt cân) */}
+      {isBuffetModel(model.id) && (
+        <BuffetProfitPanel
+          state={state}
+          onSaveClosing={onSaveBuffetClosing}
+          onChangeCostingMode={onChangeBuffetCostingMode}
+          onOpenTrayOut={onOpenTrayOut}
+          onGoToStocktake={onGoToStocktake}
+        />
       )}
 
       {/* 5 thẻ KPI chính */}

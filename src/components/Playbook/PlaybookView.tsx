@@ -273,14 +273,14 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitc
         </div>
       </div>
 
-      {/* Bảng so sánh 9 mô hình F&B */}
+      {/* Bảng so sánh 10 mô hình F&B */}
       <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
         <div className="p-4 border-b border-[#EFECE6]">
           <h3 className="font-bold text-[15.5px] text-[#1E1B18]">
-            So sánh 9 mô hình F&amp;B &amp; phương pháp tính Nhập – Bán chính xác nhất
+            So sánh 10 mô hình F&amp;B &amp; phương pháp tính Nhập – Bán chính xác nhất
           </h3>
           <p className="text-[12px] text-[#665E55] mt-0.5">
-            Tách biệt rõ <strong>Buffet Tự Chọn (bán theo vé nhiều hạng)</strong> và <strong>Lẩu / Nướng Set &amp; Combo (suất định lượng cố định)</strong>.
+            Tách biệt rõ <strong>Buffet Viên Chiên 69K–79K (quét xuất bịch ra quầy)</strong>, <strong>Buffet Tự Chọn lớn 199K–399K (chốt cân cuối ca)</strong> và <strong>Lẩu / Nướng Set &amp; Combo</strong>.
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -332,33 +332,36 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitc
         </div>
       </div>
 
-      {/* Công thức 3 Rổ Chi Phí riêng cho Buffet Tự Chọn */}
+      {/* So sánh 2 phương pháp tính lãi Buffet Tự Chọn */}
       <div className="bg-white rounded-2xl border-2 border-[#D95D39]/25 p-5 space-y-3">
         <h3 className="font-bold text-[15.5px] text-[#1E1B18]">
-          Công thức tính lợi nhuận NHANH – CHUẨN cho Buffet Tự Chọn bán theo vé nhiều hạng
+          2 phương pháp tính lợi nhuận Buffet Tự Chọn (Nhanh — Chuẩn — Ít nhân sự)
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[12.5px]">
-          <div className="p-3.5 rounded-xl bg-[#E6F4EE] border border-[#1F7A5A]/25 space-y-1">
-            <div className="font-bold text-[#1F7A5A]">Rổ 1 — Chung cả 3 hạng vé</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[12.5px]">
+          <div className="p-4 rounded-xl bg-[#FDEEE9] border border-[#D95D39]/30 space-y-1.5">
+            <div className="font-extrabold text-[#D95D39]">Cách 1 (Quán nhỏ — Viên chiên 69K / Lẩu viên 79K)</div>
             <p className="text-[#1E1B18]">
-              Heo, gà, viên lẩu, rau nấm, cốt lẩu. Chia đều cho tổng số khách quy đổi (<strong>199K + 289K + 399K</strong>), trong đó trẻ em = 0,5 người lớn.
+              <strong>Quét xuất bịch nguyên từ tủ đông ra quầy = Tính ngay chi phí ngày.</strong>
             </p>
+            <ul className="list-disc pl-4 text-[#665E55] space-y-1">
+              <li>Không cần cân ký 100 khay lẻ cuối ngày.</li>
+              <li>Hàng dư trên khay để ngày mai bán tiếp (tự bù trừ chuẩn theo chu kỳ 3–7 ngày).</li>
+              <li>Tồn kho chỉ đếm <strong>hàng nguyên bịch trong tủ mát/tủ đông</strong> để kiểm lệch/thất thoát.</li>
+              <li>Tự tách rổ để đo riêng khoản <strong>nâng vé +10K thêm lẩu viên</strong> có lãi hay lỗ!</li>
+            </ul>
           </div>
-          <div className="p-3.5 rounded-xl bg-[#FDEEE9] border border-[#D95D39]/25 space-y-1">
-            <div className="font-bold text-[#D95D39]">Rổ 2 — Vé 289K &amp; 399K</div>
+          <div className="p-4 rounded-xl bg-[#E6F4EE] border border-[#1F7A5A]/30 space-y-1.5">
+            <div className="font-extrabold text-[#1F7A5A]">Cách 2 (Buffet lớn — Bò Mỹ / Hải sản / Wagyu 199K–399K)</div>
             <p className="text-[#1E1B18]">
-              Ba chỉ bò Mỹ, tôm sú, mực, hàu. Chỉ chia cho khách mua vé <strong>289K + 399K</strong> (không đổ oan chi phí hải sản sang khách vé 199K!).
+              <strong>Chốt cân cuối ca (Đầu ca + Nhập − Cuối ca) + Phân bổ 3 rổ hạng vé.</strong>
             </p>
+            <ul className="list-disc pl-4 text-[#665E55] space-y-1">
+              <li>Rổ 1 (heo, gà, rau/lẩu) chia đều cho cả 3 hạng vé.</li>
+              <li>Rổ 2 (bò Mỹ, tôm, mực, hàu) chỉ chia cho khách vé 289K &amp; 399K.</li>
+              <li>Rổ 3 (Wagyu, cá hồi, tôm càng) tính 100% cho khách vé VIP 399K.</li>
+              <li>Có <em>Chế độ chốt nhanh 5 phút</em> chỉ cân nhóm thịt/hải sản đắt tiền.</li>
+            </ul>
           </div>
-          <div className="p-3.5 rounded-xl bg-[#F4E6EE] border border-[#7B3458]/25 space-y-1">
-            <div className="font-bold text-[#7B3458]">Rổ 3 — Chỉ riêng Vé VIP 399K</div>
-            <p className="text-[#1E1B18]">
-              Bò Wagyu, Sashimi cá hồi, tôm càng xanh. Tính 100% cho khách mua <strong>Vé 399K</strong> → biết ngay vé cao cấp đang lãi hay lỗ!
-            </p>
-          </div>
-        </div>
-        <div className="text-[12px] text-[#665E55]">
-          <strong>Tiết kiệm thời gian:</strong> Bật <em>&ldquo;Chế độ chốt nhanh 5 phút&rdquo;</em> trong Báo cáo để cuối ca chỉ cân 6–8 nguyên liệu đắt tiền; rau nấm/nước lẩu tính khoán theo định mức khách quy đổi.
         </div>
       </div>
 

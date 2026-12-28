@@ -1,11 +1,11 @@
 import { BusinessModelId, Ingredient, Order, QrOrderRequest, StoreState } from '../types/fnb';
 import { createSeedStoreState } from '../data/seedData';
 
-// Nâng lên v3 để nạp số cân chốt ca Buffet Tự Chọn chuẩn xác + QR sync cùng tab
-const KEY_PREFIX = 'fnb_app_v3_store_';
-const ACTIVE_MODEL_KEY = 'fnb_app_v3_active_model';
-const QR_REQ_PREFIX = 'fnb_app_v3_qr_requests_';
-const QR_CHANNEL_NAME = 'fnb_app_qr_sync_v3';
+// Nâng lên v4 để nạp thêm mô hình Buffet Viên Chiên / Lẩu Viên (69K–79K) & cơ chế quét xuất bịch ra quầy
+const KEY_PREFIX = 'fnb_app_v4_store_';
+const ACTIVE_MODEL_KEY = 'fnb_app_v4_active_model';
+const QR_REQ_PREFIX = 'fnb_app_v4_qr_requests_';
+const QR_CHANNEL_NAME = 'fnb_app_qr_sync_v4';
 const LOCAL_SYNC_EVENT = 'fnb_qr_local_sync';
 
 // Giao diện Repository giúp dễ dàng chuyển từ LocalStorage (0đ) sang Supabase khi thương mại hóa
