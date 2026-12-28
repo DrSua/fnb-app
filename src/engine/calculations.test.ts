@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calcBreakEven,
   calcBuffetActualVsTheoretical,
+  calcBuffetShiftProfit,
   calcEffectiveUnitCost,
   calcItemCostBreakdown,
   calcMenuEngineering,
@@ -11,8 +12,10 @@ import {
   calcRecommendedDeliveryPrice,
   calcRecommendedPrice,
   calcStocktakeVariance,
+  findIngredientByCode,
+  isDishUnlockedForTier,
 } from './calculations';
-import { DeliveryChannel, Ingredient, MenuItem, Order } from '../types/fnb';
+import { BuffetTierConfig, DeliveryChannel, Ingredient, MenuItem, Order } from '../types/fnb';
 
 const makeIngredient = (override: Partial<Ingredient>): Ingredient => ({
   id: 'ing_default',
@@ -267,5 +270,77 @@ describe('F&B Calculation Engine', () => {
     expect(be.contributionMarginRatio).toBeCloseTo(0.55, 3);
     expect(be.breakEvenRevenueMonthly).toBe(Math.ceil(60_000_000 / 0.55));
     expect(be.breakEvenOrdersDaily).toBe(Math.ceil(be.breakEvenRevenueDaily / 100_000));
+  });
+
+  it('mở khóa món 0đ theo đúng thứ bậc hạng vé Buffet tự chọn', () => {
+    expect(isDishUnlockedForTier('standard', 'standard')).toBe(true);
+    expect(isDishUnlockedForTier('premium', 'standard')).toBe(false);
+    expect(isDishUnlockedForTier('vip', 'premium')).toBe(false);
+    expect(isDishUnlockedForTier('premium', 'vip')).toBe(true);
+    expect(isDishUnlockedForTier(undefined, undefined)).toBe(true);
+  });
+
+  it('tìm nguyên liệu chính xác bằng barcode EAN-13 hoặc SKU', () => {
+    const list = [
+      makeIngredient({ id: 'a', sku: 'BF-BO', barcode: '200001000059', name: 'Ba chỉ bò' }),
+      makeIngredient({ id: 'b', sku: 'BF-BIA', barcode: '8934822212339', name: 'Bia Tiger' }),
+    ];
+    expect(findIngredientByCode(list, '8934822212339')?.id).toBe('b');
+    expect(findIngredientByCode(list, '  bf-bo ')?.id).toBe('a');
+    expect(findIngredientByCode(list, '0000000000')).toBeUndefined();
+  });
+
+  it('tính lợi nhuận thực tế Buffet tự chọn theo 3 rổ hạng vé & khách trẻ em quy đổi 0.5 Pax', () => {
+    const tiers: BuffetTierConfig[] = [
+      { id: 'standard', name: 'Vé Tiêu Chuẩn', shortName: '199K', adultPrice: 199000, childPrice: 99000, targetCostPerAdult: 65000, color: '#1F7A5A', highlights: '' },
+      { id: 'premium', name: 'Vé Hải Sản', shortName: '289K', adultPrice: 289000, childPrice: 145000, targetCostPerAdult: 105000, color: '#D95D39', highlights: '' },
+      { id: 'vip', name: 'Vé VIP', shortName: '399K', adultPrice: 399000, childPrice: 199000, targetCostPerAdult: 158000, color: '#8B3A62', highlights: '' },
+    ];
+    const ingredients: Ingredient[] = [
+      makeIngredient({ id: 'p1', name: 'Heo', unitCost: 100, openingStock: 10000, currentStock: 6000, buffetPool: 'pool_standard' }), // dùng 4000*100 = 400.000đ
+      makeIngredient({ id: 'p1_veg', name: 'Rau', unitCost: 50, openingStock: 5000, currentStock: 3000, buffetPool: 'pool_standard', costingRule: 'allocated_overhead' }), // dùng 2000*50 = 100.000đ
+      makeIngredient({ id: 'p2', name: 'Bò Mỹ', unitCost: 200, openingStock: 5000, currentStock: 3000, buffetPool: 'pool_premium' }), // dùng 2000*200 = 400.000đ
+      makeIngredient({ id: 'p3', name: 'Wagyu', unitCost: 500, openingStock: 1000, currentStock: 600, buffetPool: 'pool_vip' }), // dùng 400*500 = 200.000đ
+    ];
+    const orders: Order[] = [
+      {
+        id: 'o1', orderCode: 'HD1', createdAt: new Date().toISOString(), modelId: 'buffet', orderType: 'dine_in',
+        channelId: 'dine_in', channelName: 'Tại quán', pax: 12,
+        items: [
+          // 4 NL + 2 TE (eq = 5) ở vé 199K
+          { lineId: '1', menuItemId: 's_a', name: 'Vé 199K', quantity: 4, unitPrice: 199000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true, buffetTierId: 'standard' },
+          { lineId: '2', menuItemId: 's_c', name: 'Vé TE 99K', quantity: 2, unitPrice: 99000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true, buffetTierId: 'standard', isChildTicket: true },
+          // 3 NL (eq = 3) ở vé 289K
+          { lineId: '3', menuItemId: 'p_a', name: 'Vé 289K', quantity: 3, unitPrice: 289000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true, buffetTierId: 'premium' },
+          // 2 NL (eq = 2) ở vé 399K
+          { lineId: '4', menuItemId: 'v_a', name: 'Vé 399K', quantity: 2, unitPrice: 399000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true, buffetTierId: 'vip' },
+        ],
+        subtotal: 2659000, discountAmount: 0, finalTotal: 2659000, commissionPercent: 0, commissionAmount: 0,
+        totalCogs: 0, grossProfit: 0, netContribution: 0, paymentMethod: 'vietqr', status: 'completed', deductions: [],
+      },
+    ];
+    // Tổng eqAll = 5 + 3 + 2 = 10; eqPrePlusVip = 3 + 2 = 5; eqVip = 2
+    // Rổ 1 = 500.000đ -> 50.000đ/eq
+    // Rổ 2 = 400.000đ -> 80.000đ/eq
+    // Rổ 3 = 200.000đ -> 100.000đ/eq
+    const res = calcBuffetShiftProfit({
+      orders, ingredients, stockMovements: [], tiers, closingCounts: {}, dailyFixedCost: 500000, useQuickPoolB: false,
+    });
+    expect(res.poolStandardCost).toBe(500000);
+    expect(res.poolPremiumCost).toBe(400000);
+    expect(res.poolVipCost).toBe(200000);
+    expect(res.tiers[0].costPerAdultPax).toBe(50000);
+    expect(res.tiers[1].costPerAdultPax).toBe(130000);
+    expect(res.tiers[2].costPerAdultPax).toBe(230000);
+    const sumAllocated = res.tiers.reduce((s, t) => s + t.allocatedCost, 0);
+    expect(sumAllocated).toBe(1100000);
+
+    // Chế độ chốt nhanh 5 phút: bỏ qua cân p1_veg (100k), thay bằng 10 eq * 18.000 = 180.000đ
+    const quick = calcBuffetShiftProfit({
+      orders, ingredients, stockMovements: [], tiers, closingCounts: {}, dailyFixedCost: 500000,
+      useQuickPoolB: true, poolBAllowancePerPax: 18000,
+    });
+    expect(quick.poolStandardCost).toBe(400000 + 180000);
+    expect(quick.quickVegAllowanceUsed).toBe(true);
   });
 });

@@ -7,6 +7,8 @@ import {
   History,
   PackagePlus,
   Plus,
+  QrCode,
+  ScanBarcode,
   Trash2,
 } from 'lucide-react';
 import { BusinessModelMeta, Ingredient, StoreState } from '../../types/fnb';
@@ -23,6 +25,8 @@ import {
 import { exportInventoryToCsv } from '../../storage/repository';
 import { StockInModal } from './StockInModal';
 import { IngredientModal } from './IngredientModal';
+import { BarcodeStockInModal, BatchStockInLine } from './BarcodeStockInModal';
+import { BarcodeLabelModal } from './BarcodeLabelModal';
 
 interface InventoryViewProps {
   state: StoreState;
@@ -34,6 +38,7 @@ interface InventoryViewProps {
     expiryDate?: string;
     note?: string;
   }) => void;
+  onBatchStockIn: (lines: BatchStockInLine[], note: string) => void;
   onRecordSpoilage: (ingredientId: string, qtyInUsage: number, note: string) => void;
   onSaveIngredient: (ingredient: Ingredient) => void;
   onCommitStocktake: (actualCounts: Record<string, number>, note: string) => void;
@@ -54,6 +59,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   state,
   model,
   onStockIn,
+  onBatchStockIn,
   onRecordSpoilage,
   onSaveIngredient,
   onCommitStocktake,
@@ -61,6 +67,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [tab, setTab] = useState<InvTab>('stock');
   const [filterCat, setFilterCat] = useState<string>('all');
   const [stockInOpen, setStockInOpen] = useState(false);
+  const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
+  const [labelIngredient, setLabelIngredient] = useState<Ingredient | null>(null);
   const [stockInTargetId, setStockInTargetId] = useState<string | null>(null);
   const [editIng, setEditIng] = useState<Ingredient | null>(null);
   const [ingModalOpen, setIngModalOpen] = useState(false);
@@ -221,6 +229,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setBarcodeModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12px] font-bold"
+          >
+            <ScanBarcode className="w-4 h-4" />
+            Quét mã nhập hàng
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setStockInTargetId(null);
               setStockInOpen(true);
@@ -228,7 +244,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1F7A5A] hover:bg-[#176147] text-white text-[12px] font-bold"
           >
             <PackagePlus className="w-4 h-4" />
-            Nhập kho mới
+            Nhập tay
           </button>
         </div>
       </div>
@@ -284,8 +300,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <tr key={ing.id} className="hover:bg-[#FAF8F5] transition-colors">
                       <td className="py-3 px-4">
                         <div className="font-bold text-[#1E1B18]">{ing.name}</div>
-                        <div className="text-[11px] text-[#8C8276] flex items-center gap-1.5 mt-0.5">
+                        <div className="text-[11px] text-[#8C8276] flex flex-wrap items-center gap-1.5 mt-0.5">
                           <span className="font-mono-num">{ing.sku}</span>
+                          {ing.barcode && (
+                            <>
+                              <span>•</span>
+                              <span className="font-mono-num text-[#1F7A5A]">{ing.barcode}</span>
+                            </>
+                          )}
                           <span>•</span>
                           <span>{CATEGORY_LABELS[ing.category]}</span>
                         </div>
@@ -334,7 +356,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           <span className="text-[#B8AFA2]">—</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
@@ -342,9 +364,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               setStockInTargetId(ing.id);
                               setStockInOpen(true);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-[#E6F4EE] text-[#1F7A5A] text-[11.5px] font-bold hover:bg-[#d4ecdf]"
+                            className="px-2.5 py-1 rounded-lg bg-[#E6F4EE] text-[#1F7A5A] text-[11.5px] font-bold hover:bg-[#d4ecdf] whitespace-nowrap"
                           >
                             + Nhập
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setLabelIngredient(ing)}
+                            className="p-1.5 rounded-lg text-[#665E55] hover:bg-[#EFECE6] hover:text-[#1E1B18]"
+                            title="Xem & in tem QR dán thùng"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
@@ -667,6 +697,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           showToast(editIng ? 'Đã cập nhật nguyên liệu' : 'Đã thêm nguyên liệu mới');
         }}
         onClose={() => setIngModalOpen(false)}
+      />
+
+      <BarcodeStockInModal
+        open={barcodeModalOpen}
+        ingredients={state.ingredients}
+        onCommitBatch={(lines, note) => {
+          onBatchStockIn(lines, note);
+          showToast(`Đã nhập ${lines.length} mặt hàng bằng quét mã & cập nhật MAC!`);
+        }}
+        onQuickCreateIngredient={(ing) => {
+          onSaveIngredient(ing);
+        }}
+        onClose={() => setBarcodeModalOpen(false)}
+      />
+
+      <BarcodeLabelModal
+        ingredient={labelIngredient}
+        storeName={state.settings.storeName}
+        onClose={() => setLabelIngredient(null)}
       />
     </div>
   );

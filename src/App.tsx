@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Settings } from 'lucide-react';
 import {
   AppTab,
+  BuffetTierId,
   BusinessModelId,
   CartItem,
   DeliveryChannel,
@@ -9,6 +10,7 @@ import {
   MenuItem,
   Order,
   PaymentMethod,
+  QrOrderRequest,
   StockMovement,
   StoreSettings,
   StoreState,
@@ -19,7 +21,13 @@ import {
   calcOrderFinancials,
   calcStocktakeVariance,
 } from './engine/calculations';
-import { repository, triggerDownload } from './storage/repository';
+import {
+  loadQrRequests,
+  repository,
+  subscribeQrSync,
+  triggerDownload,
+  updateQrRequestStatus,
+} from './storage/repository';
 import { generateId } from './utils/format';
 import { Sidebar } from './components/Layout/Sidebar';
 import { ModelOnboardingModal } from './components/Layout/ModelOnboardingModal';
@@ -30,19 +38,55 @@ import { MenuView } from './components/Menu/MenuView';
 import { AnalyticsView } from './components/Analytics/AnalyticsView';
 import { PlaybookView } from './components/Playbook/PlaybookView';
 import { ReceiptPrintModal } from './components/POS/ReceiptPrintModal';
+import { CustomerQrOrderView } from './components/POS/CustomerQrOrderView';
+import { BatchStockInLine } from './components/Inventory/BarcodeStockInModal';
 
 export function App() {
+  // Chế độ giao diện điện thoại cho khách quét QR tại bàn (?qr_order=1&model=...&table=...)
+  const qrParams = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('qr_order') === '1') {
+      const mId = (sp.get('model') || 'buffet') as BusinessModelId;
+      const validModel: BusinessModelId = BUSINESS_MODEL_MAP[mId] ? mId : 'buffet';
+      return {
+        modelId: validModel,
+        tableId: sp.get('table') || 't1',
+      };
+    }
+    return null;
+  }, []);
+
+  if (qrParams) {
+    return <CustomerQrOrderView modelId={qrParams.modelId} tableId={qrParams.tableId} />;
+  }
+
+  return <PosApplication />;
+}
+
+function PosApplication() {
   const initialActiveModel = repository.getActiveModelId();
   const [state, setState] = useState<StoreState>(() => {
-    const modelId: BusinessModelId = initialActiveModel ?? 'milk_tea';
+    const modelId: BusinessModelId = initialActiveModel ?? 'buffet';
     return repository.loadModelState(modelId);
   });
+  const [qrRequests, setQrRequests] = useState<QrOrderRequest[]>(() =>
+    loadQrRequests(initialActiveModel ?? 'buffet')
+  );
   const [activeTab, setActiveTab] = useState<AppTab>('pos');
   const [modelModalOpen, setModelModalOpen] = useState<boolean>(!initialActiveModel);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
 
   const model = BUSINESS_MODEL_MAP[state.modelId];
+
+  // Lắng nghe đơn gọi món QR thời gian thực từ các tab khác hoặc simulator
+  useEffect(() => {
+    setQrRequests(loadQrRequests(state.modelId));
+    return subscribeQrSync(() => {
+      setQrRequests(loadQrRequests(state.modelId));
+    });
+  }, [state.modelId]);
 
   const updateState = (updater: (prev: StoreState) => StoreState) => {
     setState((prev) => {
@@ -57,36 +101,48 @@ export function App() {
     [state.ingredients]
   );
 
-  // Chuyển đổi mô hình kinh doanh (giữ nguyên dữ liệu từng mô hình đã lưu)
   const handleSelectModel = (modelId: BusinessModelId, blank = false) => {
     repository.setActiveModelId(modelId);
     const nextState = blank
       ? repository.resetModelToSeed(modelId, true)
       : repository.loadModelState(modelId);
     setState(nextState);
+    setQrRequests(loadQrRequests(modelId));
     setModelModalOpen(false);
     setActiveTab('pos');
   };
 
-  // Lưu giỏ hàng vào bàn đang mở
   const handleSaveTableCart = (
     tableId: string,
     cart: CartItem[],
     pax: number,
-    channelId: string
+    channelId: string,
+    buffetMeta?: { buffetTier?: BuffetTierId; adultPax?: number; childPax?: number }
   ) => {
     updateState((prev) => ({
       ...prev,
       tables: prev.tables.map((t) => {
         if (t.id !== tableId) return t;
         if (cart.length === 0) {
-          return { ...t, status: 'available', openedAt: undefined, pax: undefined, cart: [] };
+          return {
+            ...t,
+            status: 'available',
+            openedAt: undefined,
+            pax: undefined,
+            adultPax: undefined,
+            childPax: undefined,
+            buffetTier: undefined,
+            cart: [],
+          };
         }
         return {
           ...t,
           status: 'occupied',
           openedAt: t.openedAt || new Date().toISOString(),
           pax,
+          adultPax: buffetMeta?.adultPax ?? t.adultPax,
+          childPax: buffetMeta?.childPax ?? t.childPax,
+          buffetTier: buffetMeta?.buffetTier ?? t.buffetTier,
           channelId,
           cart,
         };
@@ -94,7 +150,85 @@ export function App() {
     }));
   };
 
-  // Hoàn tất thanh toán đơn hàng + tự động trừ kho nguyên liệu theo BOM & Yield
+  // Duyệt đơn gọi món từ QR và tự động gộp vào bàn (kèm nâng hạng vé nếu khách yêu cầu)
+  const handleAcceptQrRequest = (req: QrOrderRequest) => {
+    updateState((prev) => {
+      const targetTable = prev.tables.find((t) => t.id === req.tableId);
+      if (!targetTable) return prev;
+
+      let nextCart = [...targetTable.cart, ...req.items];
+      let nextTier = targetTable.buffetTier;
+
+      if (prev.modelId === 'buffet' && req.requestUpgradeTier) {
+        nextTier = req.requestUpgradeTier;
+        const tierCfg = prev.buffetTiers?.find((t) => t.id === req.requestUpgradeTier);
+        const adultItem = prev.menuItems.find(
+          (m) => m.isBuffetPackage && m.buffetTierId === req.requestUpgradeTier && !m.isChildTicket
+        );
+        const childItem = prev.menuItems.find(
+          (m) => m.isBuffetPackage && m.buffetTierId === req.requestUpgradeTier && m.isChildTicket
+        );
+        const aPax = targetTable.adultPax ?? Math.max(1, targetTable.pax ?? 2);
+        const cPax = targetTable.childPax ?? 0;
+
+        nextCart = nextCart.filter((c) => !c.isBuffetPackage);
+        if (adultItem && tierCfg && aPax > 0) {
+          nextCart.unshift({
+            lineId: generateId('tkt_a'),
+            menuItemId: adultItem.id,
+            name: adultItem.name,
+            quantity: aPax,
+            unitPrice: adultItem.price,
+            recipeMultiplier: 1,
+            selectedToppings: [],
+            unitCogs: tierCfg.targetCostPerAdult,
+            isBuffetPackage: true,
+            buffetTierId: req.requestUpgradeTier,
+            isChildTicket: false,
+          });
+        }
+        if (childItem && tierCfg && cPax > 0) {
+          nextCart.splice(adultItem && aPax > 0 ? 1 : 0, 0, {
+            lineId: generateId('tkt_c'),
+            menuItemId: childItem.id,
+            name: childItem.name,
+            quantity: cPax,
+            unitPrice: childItem.price,
+            recipeMultiplier: 1,
+            selectedToppings: [],
+            unitCogs: Math.round(tierCfg.targetCostPerAdult * 0.5),
+            isBuffetPackage: true,
+            buffetTierId: req.requestUpgradeTier,
+            isChildTicket: true,
+          });
+        }
+      }
+
+      return {
+        ...prev,
+        tables: prev.tables.map((t) =>
+          t.id === req.tableId
+            ? {
+                ...t,
+                status: 'occupied',
+                openedAt: t.openedAt || new Date().toISOString(),
+                pax: t.pax || 2,
+                buffetTier: nextTier,
+                cart: nextCart,
+              }
+            : t
+        ),
+      };
+    });
+    const updated = updateQrRequestStatus(state.modelId, req.id, 'accepted');
+    setQrRequests(updated);
+  };
+
+  const handleRejectQrRequest = (requestId: string) => {
+    const updated = updateQrRequestStatus(state.modelId, requestId, 'rejected');
+    setQrRequests(updated);
+  };
+
   const handleCompleteOrder = (payload: {
     orderCode: string;
     channel: DeliveryChannel;
@@ -111,6 +245,13 @@ export function App() {
     const ingMap = new Map(state.ingredients.map((i) => [i.id, i]));
     const menuMap = new Map(state.menuItems.map((m) => [m.id, m]));
     const fin = calcOrderFinancials(payload.items, payload.discountAmount, payload.channel, menuMap, ingMap);
+
+    const isBuffet = state.modelId === 'buffet';
+    const totalCogs = isBuffet
+      ? payload.items.reduce((s, c) => s + c.unitCogs * c.quantity, 0)
+      : fin.totalCogs;
+    const grossProfit = fin.finalTotal - totalCogs;
+    const netContribution = fin.finalTotal - fin.commissionAmount - totalCogs;
 
     const nowIso = new Date().toISOString();
     const order: Order = {
@@ -131,9 +272,9 @@ export function App() {
       finalTotal: fin.finalTotal,
       commissionPercent: fin.commissionPercent,
       commissionAmount: fin.commissionAmount,
-      totalCogs: fin.totalCogs,
-      grossProfit: fin.grossProfit,
-      netContribution: fin.netContribution,
+      totalCogs,
+      grossProfit,
+      netContribution,
       paymentMethod: payload.paymentMethod,
       cashReceived: payload.cashReceived,
       changeAmount: payload.changeAmount,
@@ -170,7 +311,16 @@ export function App() {
       tables: payload.tableId
         ? prev.tables.map((t) =>
             t.id === payload.tableId
-              ? { ...t, status: 'available', openedAt: undefined, pax: undefined, cart: [] }
+              ? {
+                  ...t,
+                  status: 'available',
+                  openedAt: undefined,
+                  pax: undefined,
+                  adultPax: undefined,
+                  childPax: undefined,
+                  buffetTier: undefined,
+                  cart: [],
+                }
               : t
           )
         : prev.tables,
@@ -181,7 +331,6 @@ export function App() {
     return order;
   };
 
-  // Hủy hóa đơn và hoàn nguyên liệu về kho
   const handleVoidOrder = (orderId: string) => {
     const target = state.orders.find((o) => o.id === orderId);
     if (!target || target.status === 'voided') return;
@@ -217,7 +366,6 @@ export function App() {
     }));
   };
 
-  // Nhập kho mới & tính lại giá vốn bình quân gia quyền di động (MAC)
   const handleStockIn = (payload: {
     ingredientId: string;
     purchaseQty: number;
@@ -225,51 +373,71 @@ export function App() {
     expiryDate?: string;
     note?: string;
   }) => {
-    updateState((prev) => {
-      const target = prev.ingredients.find((i) => i.id === payload.ingredientId);
-      if (!target) return prev;
-      const addedUsageQty = payload.purchaseQty * target.conversionRate;
-      const addedUnitCost = payload.purchasePricePerUnit / target.conversionRate;
-      const newMac = calcMovingAverageCost(
-        target.currentStock,
-        target.unitCost,
-        addedUsageQty,
-        addedUnitCost
-      );
-      const totalValue = Math.round(payload.purchaseQty * payload.purchasePricePerUnit);
+    handleBatchStockIn(
+      [
+        {
+          ingredientId: payload.ingredientId,
+          purchaseQty: payload.purchaseQty,
+          purchasePricePerUnit: payload.purchasePricePerUnit,
+          expiryDate: payload.expiryDate || '',
+        },
+      ],
+      payload.note || ''
+    );
+  };
 
-      const movement: StockMovement = {
-        id: generateId('mv'),
-        createdAt: new Date().toISOString(),
-        ingredientId: target.id,
-        ingredientName: target.name,
-        type: 'stock_in',
-        qtyChange: addedUsageQty,
-        unitCost: addedUnitCost,
-        totalValue,
-        note:
-          payload.note ||
-          `Nhập ${payload.purchaseQty} ${target.purchaseUnit} × ${payload.purchasePricePerUnit.toLocaleString('vi-VN')}đ`,
-      };
+  // Nhập nhiều mặt hàng cùng lúc (từ quét mã vạch/QR hoặc nhập tay) & tính lại MAC
+  const handleBatchStockIn = (lines: BatchStockInLine[], note: string) => {
+    if (lines.length === 0) return;
+    updateState((prev) => {
+      let nextIngredients = [...prev.ingredients];
+      const newMovements: StockMovement[] = [];
+      const nowIso = new Date().toISOString();
+
+      for (const line of lines) {
+        const idx = nextIngredients.findIndex((i) => i.id === line.ingredientId);
+        if (idx < 0) continue;
+        const target = nextIngredients[idx];
+        const addedUsageQty = line.purchaseQty * target.conversionRate;
+        const addedUnitCost = line.purchasePricePerUnit / target.conversionRate;
+        const newMac = calcMovingAverageCost(
+          target.currentStock,
+          target.unitCost,
+          addedUsageQty,
+          addedUnitCost
+        );
+        const totalValue = Math.round(line.purchaseQty * line.purchasePricePerUnit);
+
+        nextIngredients[idx] = {
+          ...target,
+          currentStock: Math.round((target.currentStock + addedUsageQty) * 100) / 100,
+          unitCost: newMac,
+          expiryDate: line.expiryDate || target.expiryDate,
+        };
+
+        newMovements.unshift({
+          id: generateId('mv'),
+          createdAt: nowIso,
+          ingredientId: target.id,
+          ingredientName: target.name,
+          type: 'stock_in',
+          qtyChange: addedUsageQty,
+          unitCost: addedUnitCost,
+          totalValue,
+          note:
+            note ||
+            `Nhập ${line.purchaseQty} ${target.purchaseUnit} × ${line.purchasePricePerUnit.toLocaleString('vi-VN')}đ`,
+        });
+      }
 
       return {
         ...prev,
-        ingredients: prev.ingredients.map((ing) =>
-          ing.id === target.id
-            ? {
-                ...ing,
-                currentStock: Math.round((ing.currentStock + addedUsageQty) * 100) / 100,
-                unitCost: newMac,
-                expiryDate: payload.expiryDate || ing.expiryDate,
-              }
-            : ing
-        ),
-        stockMovements: [movement, ...prev.stockMovements].slice(0, 200),
+        ingredients: nextIngredients,
+        stockMovements: [...newMovements, ...prev.stockMovements].slice(0, 200),
       };
     });
   };
 
-  // Ghi nhận hủy / hao hụt phát sinh
   const handleRecordSpoilage = (ingredientId: string, qtyInUsage: number, note: string) => {
     updateState((prev) => {
       const target = prev.ingredients.find((i) => i.id === ingredientId);
@@ -310,7 +478,6 @@ export function App() {
     });
   };
 
-  // Chốt kiểm kê thực tế & cân bằng lại tồn kho
   const handleCommitStocktake = (actualCounts: Record<string, number>, note: string) => {
     const result = calcStocktakeVariance(state.ingredients, actualCounts);
     const nowIso = new Date().toISOString();
@@ -343,8 +510,27 @@ export function App() {
         if (val === undefined || !Number.isFinite(val)) return ing;
         return { ...ing, currentStock: Math.max(0, Math.round(val * 100) / 100) };
       }),
+      buffetClosingCounts: prev.modelId === 'buffet' ? { ...prev.buffetClosingCounts, ...actualCounts } : prev.buffetClosingCounts,
       stocktakes: [record, ...prev.stocktakes].slice(0, 30),
       stockMovements: [...adjustMovements, ...prev.stockMovements].slice(0, 200),
+    }));
+  };
+
+  const handleSaveBuffetClosing = (
+    closingCounts: Record<string, number>,
+    useQuickPoolB: boolean,
+    allowancePerPax: number
+  ) => {
+    updateState((prev) => ({
+      ...prev,
+      buffetClosingCounts: closingCounts,
+      buffetUseQuickPoolB: useQuickPoolB,
+      buffetPoolBAllowancePerPax: allowancePerPax,
+      ingredients: prev.ingredients.map((ing) =>
+        closingCounts[ing.id] !== undefined
+          ? { ...ing, currentStock: Math.max(0, Math.round(closingCounts[ing.id] * 100) / 100) }
+          : ing
+      ),
     }));
   };
 
@@ -407,7 +593,6 @@ export function App() {
       />
 
       <main className="flex-1 flex flex-col min-w-0 pb-20 md:pb-6">
-        {/* Top contextual bar */}
         <header className="sticky top-0 z-30 bg-[#F7F5F0]/90 backdrop-blur-md border-b border-[#E5E0D7] px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-extrabold text-[17px] sm:text-[19px] tracking-tight text-[#1E1B18] truncate">
@@ -442,14 +627,16 @@ export function App() {
           </div>
         </header>
 
-        {/* Nội dung chính */}
         <div className="flex-1 p-4 sm:p-5 max-w-[1600px] w-full mx-auto">
           {activeTab === 'pos' && (
             <POSView
               state={state}
               model={model}
+              qrRequests={qrRequests}
               onSaveTableCart={handleSaveTableCart}
               onCompleteOrder={handleCompleteOrder}
+              onAcceptQrRequest={handleAcceptQrRequest}
+              onRejectQrRequest={handleRejectQrRequest}
               onShowReceipt={setReceiptOrder}
             />
           )}
@@ -458,6 +645,7 @@ export function App() {
               state={state}
               model={model}
               onStockIn={handleStockIn}
+              onBatchStockIn={handleBatchStockIn}
               onRecordSpoilage={handleRecordSpoilage}
               onSaveIngredient={handleSaveIngredient}
               onCommitStocktake={handleCommitStocktake}
@@ -477,6 +665,7 @@ export function App() {
               model={model}
               onReprintOrder={setReceiptOrder}
               onVoidOrder={handleVoidOrder}
+              onSaveBuffetClosing={handleSaveBuffetClosing}
             />
           )}
           {activeTab === 'playbook' && (
@@ -488,7 +677,6 @@ export function App() {
         </div>
       </main>
 
-      {/* Modals toàn cục */}
       <ModelOnboardingModal
         open={modelModalOpen}
         currentModelId={state.modelId}

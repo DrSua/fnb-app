@@ -11,12 +11,18 @@ import {
 } from '../../utils/format';
 import { exportOrdersToCsv } from '../../storage/repository';
 import { OrderDetailModal } from './OrderDetailModal';
+import { BuffetProfitPanel } from './BuffetProfitPanel';
 
 interface AnalyticsViewProps {
   state: StoreState;
   model: BusinessModelMeta;
   onReprintOrder: (order: Order) => void;
   onVoidOrder: (orderId: string) => void;
+  onSaveBuffetClosing: (
+    closingCounts: Record<string, number>,
+    useQuickPoolB: boolean,
+    allowancePerPax: number
+  ) => void;
 }
 
 const QUADRANT_META: Record<MenuQuadrant, { label: string; desc: string; cls: string }> = {
@@ -31,6 +37,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   model,
   onReprintOrder,
   onVoidOrder,
+  onSaveBuffetClosing,
 }) => {
   const [orderSearch, setOrderSearch] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -116,6 +123,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Bảng tính lợi nhuận thực tế riêng cho Buffet Tự Chọn bán theo vé */}
+      {model.id === 'buffet' && (
+        <BuffetProfitPanel state={state} onSaveClosing={onSaveBuffetClosing} />
+      )}
+
       {/* 5 thẻ KPI chính */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">

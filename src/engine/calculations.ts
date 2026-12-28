@@ -1,4 +1,8 @@
 import {
+  BuffetShiftProfitResult,
+  BuffetTierConfig,
+  BuffetTierId,
+  BuffetTierProfitRow,
   CartItem,
   DeliveryChannel,
   Ingredient,
@@ -6,6 +10,7 @@ import {
   MenuItem,
   Order,
   OrderType,
+  StockMovement,
   StocktakeItemResult,
   ToppingOption,
 } from '../types/fnb';
@@ -508,5 +513,228 @@ export function calcBreakEven(input: BreakEvenInput): BreakEvenResult {
     breakEvenRevenueDaily,
     breakEvenOrdersDaily,
     isFeasible: true,
+  };
+}
+
+// Thứ bậc hạng vé Buffet Tự Chọn (dùng kiểm tra mở khóa món 0đ theo vé bàn)
+export const BUFFET_TIER_RANK: Record<BuffetTierId, number> = {
+  standard: 1,
+  premium: 2,
+  vip: 3,
+};
+
+/**
+ * Kiểm tra một món 0đ trong Buffet tự chọn có được gọi miễn phí với hạng vé hiện tại của bàn không.
+ */
+export function isDishUnlockedForTier(
+  requiredTier: BuffetTierId | undefined,
+  activeTier: BuffetTierId | undefined
+): boolean {
+  if (!requiredTier) return true;
+  if (!activeTier) return false;
+  return BUFFET_TIER_RANK[activeTier] >= BUFFET_TIER_RANK[requiredTier];
+}
+
+/**
+ * Tìm nguyên liệu theo mã vạch (barcode EAN-13 / mã nội bộ) hoặc mã SKU.
+ */
+export function findIngredientByCode(
+  ingredients: Ingredient[],
+  rawCode: string
+): Ingredient | undefined {
+  const code = rawCode.trim();
+  if (!code) return undefined;
+  const byBarcode = ingredients.find(
+    (ing) => ing.barcode && ing.barcode.trim().toLowerCase() === code.toLowerCase()
+  );
+  if (byBarcode) return byBarcode;
+  return ingredients.find((ing) => ing.sku.trim().toLowerCase() === code.toLowerCase());
+}
+
+export interface BuffetShiftProfitInput {
+  orders: Order[];
+  ingredients: Ingredient[];
+  stockMovements: StockMovement[];
+  tiers: BuffetTierConfig[];
+  closingCounts: Record<string, number>;
+  dailyFixedCost: number;
+  useQuickPoolB?: boolean;
+  poolBAllowancePerPax?: number;
+}
+
+/**
+ * Tính lợi nhuận THỰC TẾ của mô hình Buffet Tự Chọn bán theo vé nhiều hạng bằng
+ * phương pháp "Chốt cân cuối ca (Đầu + Nhập - Cuối) + Phân bổ Rổ Chi Phí Theo Hạng Vé":
+ * - Rổ 1 (Standard): Heo, gà, viên lẩu, rau/lẩu -> chia cho toàn bộ khách quy đổi (199K + 289K + 399K)
+ * - Rổ 2 (Premium): Bò Mỹ, tôm sú, mực, hàu -> chỉ chia cho khách vé 289K + 399K
+ * - Rổ 3 (VIP): Bò Wagyu, sashimi cá hồi, tôm càng xanh -> chỉ tính cho khách vé 399K
+ * - Trẻ em quy đổi = 0.5 người lớn (tính công bằng giữa các hạng vé).
+ */
+export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShiftProfitResult {
+  const {
+    orders,
+    ingredients,
+    stockMovements,
+    tiers,
+    closingCounts,
+    dailyFixedCost,
+    useQuickPoolB = false,
+    poolBAllowancePerPax = 18000,
+  } = input;
+
+  const tierStats: Record<
+    BuffetTierId,
+    { adultPax: number; childPax: number; ticketRevenue: number }
+  > = {
+    standard: { adultPax: 0, childPax: 0, ticketRevenue: 0 },
+    premium: { adultPax: 0, childPax: 0, ticketRevenue: 0 },
+    vip: { adultPax: 0, childPax: 0, ticketRevenue: 0 },
+  };
+
+  let totalAddonRevenue = 0;
+  let addonDirectCost = 0;
+
+  for (const order of orders) {
+    if (order.status !== 'completed') continue;
+    for (const item of order.items) {
+      if (item.isBuffetPackage && item.buffetTierId && tierStats[item.buffetTierId]) {
+        const st = tierStats[item.buffetTierId];
+        if (item.isChildTicket) {
+          st.childPax += item.quantity;
+        } else {
+          st.adultPax += item.quantity;
+        }
+        st.ticketRevenue += item.unitPrice * item.quantity;
+      } else if (!item.isBuffetIncluded && item.unitPrice > 0) {
+        totalAddonRevenue += item.unitPrice * item.quantity;
+        addonDirectCost += item.unitCogs * item.quantity;
+      }
+    }
+  }
+
+  const eqStd = tierStats.standard.adultPax + tierStats.standard.childPax * 0.5;
+  const eqPre = tierStats.premium.adultPax + tierStats.premium.childPax * 0.5;
+  const eqVip = tierStats.vip.adultPax + tierStats.vip.childPax * 0.5;
+  const eqAll = eqStd + eqPre + eqVip;
+  const eqPrePlusVip = eqPre + eqVip;
+
+  // Tổng số lượng nhập trong ca theo từng nguyên liệu
+  const purchasedByIng = new Map<string, number>();
+  for (const mv of stockMovements) {
+    if (mv.type === 'stock_in' && mv.qtyChange > 0) {
+      purchasedByIng.set(mv.ingredientId, (purchasedByIng.get(mv.ingredientId) ?? 0) + mv.qtyChange);
+    }
+  }
+
+  let poolStandardCost = 0;
+  let poolPremiumCost = 0;
+  let poolVipCost = 0;
+
+  for (const ing of ingredients) {
+    if (!ing.buffetPool || ing.buffetPool === 'addon_direct') continue;
+
+    // Chế độ chốt nhanh 5 phút: bỏ qua cân rổ rau/lẩu/tráng miệng giá trị thấp, thay bằng định mức/khách
+    if (useQuickPoolB && ing.buffetPool === 'pool_standard' && ing.costingRule === 'allocated_overhead') {
+      continue;
+    }
+
+    const opening = ing.openingStock ?? ing.currentStock;
+    const purchased = purchasedByIng.get(ing.id) ?? 0;
+    const closing = closingCounts[ing.id] !== undefined ? closingCounts[ing.id] : ing.currentStock;
+    const actualUsedQty = Math.max(0, opening + purchased - Math.max(0, closing));
+    const actualValue = actualUsedQty * ing.unitCost;
+
+    if (ing.buffetPool === 'pool_standard') poolStandardCost += actualValue;
+    else if (ing.buffetPool === 'pool_premium') poolPremiumCost += actualValue;
+    else if (ing.buffetPool === 'pool_vip') poolVipCost += actualValue;
+  }
+
+  if (useQuickPoolB) {
+    poolStandardCost += eqAll * Math.max(0, poolBAllowancePerPax);
+  }
+
+  // Phân bổ đơn giá mỗi rổ theo đúng lượng khách quy đổi được ăn rổ đó
+  const pool1PerEq = eqAll > 0 ? poolStandardCost / eqAll : 0;
+  const pool2PerEq = eqPrePlusVip > 0 ? poolPremiumCost / eqPrePlusVip : 0;
+  const pool3PerEq = eqVip > 0 ? poolVipCost / eqVip : 0;
+
+  // Nếu có nguyên liệu rổ cao bị xuất/hao hụt nhưng không bán được vé hạng tương ứng -> ghi nhận riêng để không giấu lỗ
+  let unallocatedOverflowCost = 0;
+  if (eqAll === 0 && poolStandardCost > 0) unallocatedOverflowCost += poolStandardCost;
+  if (eqPrePlusVip === 0 && poolPremiumCost > 0) unallocatedOverflowCost += poolPremiumCost;
+  if (eqVip === 0 && poolVipCost > 0) unallocatedOverflowCost += poolVipCost;
+
+  const eqMap: Record<BuffetTierId, number> = {
+    standard: eqStd,
+    premium: eqPre,
+    vip: eqVip,
+  };
+
+  const tierRows: BuffetTierProfitRow[] = tiers.map((tier) => {
+    const st = tierStats[tier.id];
+    const eq = eqMap[tier.id];
+    let costPerAdultPax = 0;
+    if (tier.id === 'standard') costPerAdultPax = eqAll > 0 ? pool1PerEq : 0;
+    else if (tier.id === 'premium') costPerAdultPax = pool1PerEq + pool2PerEq;
+    else if (tier.id === 'vip') costPerAdultPax = pool1PerEq + pool2PerEq + pool3PerEq;
+
+    const allocatedCost = Math.round(eq * costPerAdultPax);
+    const grossProfit = Math.round(st.ticketRevenue - allocatedCost);
+    const foodCostPercent = st.ticketRevenue > 0 ? (allocatedCost / st.ticketRevenue) * 100 : 0;
+    const status: BuffetTierProfitRow['status'] =
+      foodCostPercent <= 38 ? 'healthy' : foodCostPercent <= 43 ? 'warning' : 'danger';
+
+    return {
+      tierId: tier.id,
+      tierName: tier.name,
+      adultPrice: tier.adultPrice,
+      adultPax: st.adultPax,
+      childPax: st.childPax,
+      equivalentPax: eq,
+      ticketRevenue: Math.round(st.ticketRevenue),
+      allocatedCost,
+      costPerAdultPax: Math.round(costPerAdultPax),
+      grossProfit,
+      foodCostPercent,
+      status,
+    };
+  });
+
+  const totalTicketRevenue = Math.round(
+    tierStats.standard.ticketRevenue + tierStats.premium.ticketRevenue + tierStats.vip.ticketRevenue
+  );
+  const totalRevenue = Math.round(totalTicketRevenue + totalAddonRevenue);
+  const totalActualCogs = Math.round(poolStandardCost + poolPremiumCost + poolVipCost + addonDirectCost);
+  const totalGrossProfit = totalRevenue - totalActualCogs;
+  const netProfitAfterFixed = totalGrossProfit - dailyFixedCost;
+  const totalPax =
+    tierStats.standard.adultPax +
+    tierStats.standard.childPax +
+    tierStats.premium.adultPax +
+    tierStats.premium.childPax +
+    tierStats.vip.adultPax +
+    tierStats.vip.childPax;
+  const actualFoodCostPercent = totalRevenue > 0 ? (totalActualCogs / totalRevenue) * 100 : 0;
+
+  return {
+    totalTicketRevenue,
+    totalAddonRevenue: Math.round(totalAddonRevenue),
+    totalRevenue,
+    poolStandardCost: Math.round(poolStandardCost),
+    poolPremiumCost: Math.round(poolPremiumCost),
+    poolVipCost: Math.round(poolVipCost),
+    addonDirectCost: Math.round(addonDirectCost),
+    unallocatedOverflowCost: Math.round(unallocatedOverflowCost),
+    quickVegAllowanceUsed: useQuickPoolB,
+    totalActualCogs,
+    totalGrossProfit,
+    netProfitAfterFixed,
+    actualFoodCostPercent,
+    totalPax,
+    totalEquivalentPax: eqAll,
+    revenuePerPax: totalPax > 0 ? Math.round(totalRevenue / totalPax) : 0,
+    actualCostPerPax: eqAll > 0 ? Math.round((poolStandardCost + poolPremiumCost + poolVipCost) / eqAll) : 0,
+    grossProfitPerPax: eqAll > 0 ? Math.round((totalTicketRevenue - (poolStandardCost + poolPremiumCost + poolVipCost)) / eqAll) : 0,
+    tiers: tierRows,
   };
 }

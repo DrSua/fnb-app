@@ -1,8 +1,11 @@
-import { BusinessModelId, Ingredient, Order, StoreState } from '../types/fnb';
+import { BusinessModelId, Ingredient, Order, QrOrderRequest, StoreState } from '../types/fnb';
 import { createSeedStoreState } from '../data/seedData';
 
-const KEY_PREFIX = 'fnb_app_v1_store_';
-const ACTIVE_MODEL_KEY = 'fnb_app_v1_active_model';
+// Nâng lên v2 để tự động nạp schema 9 mô hình mới (Buffet Tự Chọn theo vé + Set & Combo + Barcode)
+const KEY_PREFIX = 'fnb_app_v2_store_';
+const ACTIVE_MODEL_KEY = 'fnb_app_v2_active_model';
+const QR_REQ_PREFIX = 'fnb_app_v2_qr_requests_';
+const QR_CHANNEL_NAME = 'fnb_app_qr_sync_v2';
 
 // Giao diện Repository giúp dễ dàng chuyển từ LocalStorage (0đ) sang Supabase khi thương mại hóa
 export interface DataRepository {
@@ -53,6 +56,8 @@ class LocalStorageRepository implements DataRepository {
   saveModelState(state: StoreState): void {
     try {
       localStorage.setItem(`${KEY_PREFIX}${state.modelId}`, JSON.stringify(state));
+      // Thông báo các tab QR khách đang mở cập nhật hạng vé / giỏ bàn ngay
+      broadcastQrUpdate();
     } catch {
       // Bỏ qua nếu bộ nhớ đầy
     }
@@ -68,7 +73,7 @@ class LocalStorageRepository implements DataRepository {
     return JSON.stringify(
       {
         app: 'F&B App',
-        version: '1.0',
+        version: '2.0',
         exportedAt: new Date().toISOString(),
         data: state,
       },
@@ -91,7 +96,87 @@ class LocalStorageRepository implements DataRepository {
 
 export const repository: DataRepository = new LocalStorageRepository();
 
-// Tải file văn bản xuống máy tính người dùng (JSON / CSV)
+// ================= Đồng bộ gọi món QR thời gian thực giữa các tab =================
+
+let sharedChannel: BroadcastChannel | null = null;
+function getBroadcastChannel(): BroadcastChannel | null {
+  try {
+    if (typeof BroadcastChannel === 'undefined') return null;
+    if (!sharedChannel) {
+      sharedChannel = new BroadcastChannel(QR_CHANNEL_NAME);
+    }
+    return sharedChannel;
+  } catch {
+    return null;
+  }
+}
+
+export function broadcastQrUpdate(): void {
+  try {
+    getBroadcastChannel()?.postMessage({ type: 'sync', ts: Date.now() });
+  } catch {
+    // Bỏ qua nếu không hỗ trợ
+  }
+}
+
+export function loadQrRequests(modelId: BusinessModelId): QrOrderRequest[] {
+  try {
+    const raw = localStorage.getItem(`${QR_REQ_PREFIX}${modelId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as QrOrderRequest[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveQrRequests(modelId: BusinessModelId, requests: QrOrderRequest[]): void {
+  try {
+    localStorage.setItem(`${QR_REQ_PREFIX}${modelId}`, JSON.stringify(requests.slice(0, 80)));
+    broadcastQrUpdate();
+  } catch {
+    // Bỏ qua
+  }
+}
+
+export function addQrRequest(req: QrOrderRequest): QrOrderRequest[] {
+  const current = loadQrRequests(req.modelId);
+  const next = [req, ...current];
+  saveQrRequests(req.modelId, next);
+  return next;
+}
+
+export function updateQrRequestStatus(
+  modelId: BusinessModelId,
+  requestId: string,
+  status: 'accepted' | 'rejected'
+): QrOrderRequest[] {
+  const current = loadQrRequests(modelId);
+  const next = current.map((r) => (r.id === requestId ? { ...r, status } : r));
+  saveQrRequests(modelId, next);
+  return next;
+}
+
+export function subscribeQrSync(onUpdate: () => void): () => void {
+  const handleStorage = (e: StorageEvent) => {
+    if (!e.key || e.key.startsWith(QR_REQ_PREFIX) || e.key.startsWith(KEY_PREFIX)) {
+      onUpdate();
+    }
+  };
+  const ch = getBroadcastChannel();
+  const handleMessage = () => onUpdate();
+
+  window.addEventListener('storage', handleStorage);
+  ch?.addEventListener('message', handleMessage);
+
+  return () => {
+    window.removeEventListener('storage', handleStorage);
+    ch?.removeEventListener('message', handleMessage);
+  };
+}
+
+// ================= Tải file CSV / JSON =================
+
 export function triggerDownload(filename: string, content: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -112,9 +197,6 @@ function escapeCsvCell(value: string | number): string {
   return str;
 }
 
-/**
- * Xuất danh sách hóa đơn sang file CSV chuẩn Excel (có UTF-8 BOM để không lỗi tiếng Việt).
- */
 export function exportOrdersToCsv(orders: Order[], modelId: string): void {
   const headers = [
     'Mã đơn',
@@ -153,12 +235,10 @@ export function exportOrdersToCsv(orders: Order[], modelId: string): void {
   triggerDownload(`fnb-don-hang-${modelId}.csv`, csv, 'text/csv;charset=utf-8;');
 }
 
-/**
- * Xuất báo cáo tồn kho & giá trị tồn kho sang Excel CSV (UTF-8 BOM).
- */
 export function exportInventoryToCsv(ingredients: Ingredient[], modelId: string): void {
   const headers = [
     'Mã SKU',
+    'Mã vạch (Barcode)',
     'Tên nguyên liệu',
     'Nhóm',
     'Tồn kho (ĐV sử dụng)',
@@ -172,6 +252,7 @@ export function exportInventoryToCsv(ingredients: Ingredient[], modelId: string)
   ];
   const rows = ingredients.map((ing) => [
     ing.sku,
+    ing.barcode || '',
     ing.name,
     ing.category,
     Math.round(ing.currentStock * 100) / 100,

@@ -2,6 +2,7 @@
 
 export type BusinessModelId =
   | 'buffet'
+  | 'set_combo'
   | 'hotpot_bbq'
   | 'milk_tea'
   | 'coffee'
@@ -32,6 +33,23 @@ export type PaymentMethod = 'cash' | 'vietqr' | 'card_ewallet';
 
 export type AppTab = 'pos' | 'inventory' | 'menu' | 'analytics' | 'playbook';
 
+// Hạng vé Buffet tự chọn (ăn không giới hạn theo từng mức giá vé)
+export type BuffetTierId = 'standard' | 'premium' | 'vip';
+
+// Rổ nguyên liệu theo hạng vé để phân bổ giá vốn thực tế chính xác
+export type BuffetCostPool = 'pool_standard' | 'pool_premium' | 'pool_vip' | 'addon_direct';
+
+export interface BuffetTierConfig {
+  id: BuffetTierId;
+  name: string;
+  shortName: string;
+  adultPrice: number;
+  childPrice: number;
+  targetCostPerAdult: number; // Ngân sách vốn tạm tính trong ca trước khi chốt cân
+  color: string;
+  highlights: string;
+}
+
 export interface DeliveryChannel {
   id: string;
   name: string;
@@ -43,17 +61,20 @@ export interface DeliveryChannel {
 export interface Ingredient {
   id: string;
   sku: string;
+  barcode?: string; // Mã vạch EAN-13 / mã nội bộ dùng quét nhập kho
   name: string;
   category: IngredientCategory;
   usageUnit: 'g' | 'ml' | 'cái' | 'lon' | 'gói' | 'phần';
   purchaseUnit: 'kg' | 'lít' | 'thùng' | 'hộp' | 'bịch' | 'cái' | 'lon' | 'gói';
   conversionRate: number; // VD: 1 kg = 1000 g -> conversionRate = 1000
   currentStock: number; // Tồn kho thô hiện tại tính theo usageUnit
+  openingStock?: number; // Tồn đầu ca (phục vụ chốt cân thực tế Buffet: Đầu + Nhập - Cuối)
   minStock: number; // Ngưỡng cảnh báo sắp hết tính theo usageUnit
   unitCost: number; // Giá vốn bình quân gia quyền (VNĐ / 1 usageUnit)
   yieldPercent: number; // Tỷ lệ thu hồi sau sơ chế (1-100%, VD bò 90%)
   expiryDate?: string; // Ngày hết hạn ISO (YYYY-MM-DD) để theo dõi FIFO
   costingRule: CostingRule;
+  buffetPool?: BuffetCostPool; // Gắn rổ chi phí cho mô hình Buffet tự chọn
 }
 
 export interface RecipeLine {
@@ -85,8 +106,11 @@ export interface MenuItem {
   imageEmoji: string;
   description: string;
   active: boolean;
-  isBuffetPackage?: boolean;
-  isBuffetIncluded?: boolean;
+  isBuffetPackage?: boolean; // Đánh dấu là vé Buffet / suất ăn chính
+  isBuffetIncluded?: boolean; // Món 0đ nằm trong vé Buffet tự chọn
+  buffetTierId?: BuffetTierId; // Hạng vé của mặt hàng vé Buffet
+  isChildTicket?: boolean; // Vé trẻ em (tính 0.5 khách quy đổi)
+  buffetTierRequired?: BuffetTierId; // Yêu cầu hạng vé tối thiểu để gọi món 0đ
   overheadCostPercent?: number; // Phân bổ % dầu chiên/gia vị dùng chung (cho Ăn vặt)
   recipe: RecipeLine[];
   takeawayPackaging: RecipeLine[];
@@ -110,6 +134,9 @@ export interface CartItem {
   note?: string;
   unitCogs: number;
   isBuffetPackage?: boolean;
+  isBuffetIncluded?: boolean;
+  buffetTierId?: BuffetTierId;
+  isChildTicket?: boolean;
 }
 
 export interface TableEntity {
@@ -121,8 +148,24 @@ export interface TableEntity {
   openedAt?: string;
   buffetMinutesLimit?: number;
   pax?: number;
+  adultPax?: number;
+  childPax?: number;
+  buffetTier?: BuffetTierId;
   cart: CartItem[];
   channelId?: string;
+}
+
+export interface QrOrderRequest {
+  id: string;
+  createdAt: string;
+  modelId: BusinessModelId;
+  tableId: string;
+  tableName: string;
+  customerName?: string;
+  items: CartItem[];
+  requestUpgradeTier?: BuffetTierId;
+  note?: string;
+  status: 'pending' | 'accepted' | 'rejected';
 }
 
 export interface IngredientDeduction {
@@ -201,6 +244,43 @@ export interface StocktakeRecord {
   totalVarianceValue: number;
 }
 
+export interface BuffetTierProfitRow {
+  tierId: BuffetTierId;
+  tierName: string;
+  adultPrice: number;
+  adultPax: number;
+  childPax: number;
+  equivalentPax: number; // Người lớn + 0.5 * Trẻ em
+  ticketRevenue: number;
+  allocatedCost: number;
+  costPerAdultPax: number;
+  grossProfit: number;
+  foodCostPercent: number;
+  status: 'healthy' | 'warning' | 'danger';
+}
+
+export interface BuffetShiftProfitResult {
+  totalTicketRevenue: number;
+  totalAddonRevenue: number;
+  totalRevenue: number;
+  poolStandardCost: number;
+  poolPremiumCost: number;
+  poolVipCost: number;
+  addonDirectCost: number;
+  unallocatedOverflowCost: number;
+  quickVegAllowanceUsed: boolean;
+  totalActualCogs: number;
+  totalGrossProfit: number;
+  netProfitAfterFixed: number;
+  actualFoodCostPercent: number;
+  totalPax: number;
+  totalEquivalentPax: number;
+  revenuePerPax: number;
+  actualCostPerPax: number;
+  grossProfitPerPax: number;
+  tiers: BuffetTierProfitRow[];
+}
+
 export interface StoreSettings {
   storeName: string;
   address: string;
@@ -224,6 +304,11 @@ export interface StoreState {
   stockMovements: StockMovement[];
   stocktakes: StocktakeRecord[];
   nextQueueNumber: number;
+  // Cấu hình & dữ liệu chốt ca riêng cho Buffet Tự Chọn bán theo vé
+  buffetTiers?: BuffetTierConfig[];
+  buffetClosingCounts?: Record<string, number>;
+  buffetUseQuickPoolB?: boolean;
+  buffetPoolBAllowancePerPax?: number;
 }
 
 export interface BusinessModelMeta {
@@ -232,7 +317,14 @@ export interface BusinessModelMeta {
   shortName: string;
   emoji: string;
   isTrendingSuggestion?: boolean;
-  workflow: 'table_buffet' | 'table_service' | 'counter_custom' | 'table_and_counter' | 'quick_counter' | 'express_queue' | 'delivery_channels';
+  workflow:
+    | 'table_buffet'
+    | 'table_service'
+    | 'counter_custom'
+    | 'table_and_counter'
+    | 'quick_counter'
+    | 'express_queue'
+    | 'delivery_channels';
   costingMethod: CostingMethod;
   costingBadge: string;
   costingSummary: string;

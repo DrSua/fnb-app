@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Save, X } from 'lucide-react';
+import { Save, Sparkles, X } from 'lucide-react';
 import { CostingRule, Ingredient, IngredientCategory } from '../../types/fnb';
 import { generateId } from '../../utils/format';
+import { generateInternalBarcode } from '../../utils/qrCode';
 
 interface IngredientModalProps {
   open: boolean;
@@ -13,6 +14,7 @@ interface IngredientModalProps {
 const DEFAULT_ING: Ingredient = {
   id: '',
   sku: 'NL-MOI',
+  barcode: '',
   name: '',
   category: 'fresh',
   usageUnit: 'g',
@@ -89,6 +91,27 @@ export const IngredientModal: React.FC<IngredientModalProps> = ({
                 onChange={(e) => setForm({ ...form, sku: e.target.value.toUpperCase() })}
                 className="w-full px-3.5 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[13px] font-mono-num"
               />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-[12px] font-bold text-[#1E1B18] mb-1">
+                Mã vạch / Barcode (dùng quét nhập kho)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={form.barcode || ''}
+                  onChange={(e) => setForm({ ...form, barcode: e.target.value.trim() })}
+                  placeholder="VD: 8934822212339 hoặc bấm Tự sinh"
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[13px] font-mono-num"
+                />
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, barcode: generateInternalBarcode() })}
+                  className="px-3 py-2 rounded-xl bg-[#EFECE6] hover:bg-[#e2ddd4] text-[12px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Tự sinh mã
+                </button>
+              </div>
             </div>
           </div>
 

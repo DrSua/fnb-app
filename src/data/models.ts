@@ -1,30 +1,54 @@
 import { BusinessModelId, BusinessModelMeta } from '../types/fnb';
 
-// Danh mục 8 mô hình F&B chuyên sâu kèm khuyến nghị phương pháp tính toán giá vốn & kiểm kho
+// Danh mục 9 mô hình F&B chuyên sâu (tách rõ Buffet Tự Chọn bán theo vé và Lẩu/Nướng Set & Combo)
 export const BUSINESS_MODELS: BusinessModelMeta[] = [
   {
     id: 'buffet',
-    name: 'Buffet Lẩu / Nướng / Hải Sản',
-    shortName: 'Buffet',
+    name: 'Buffet Tự Chọn (Bán theo vé)',
+    shortName: 'Buffet Tự Chọn',
     emoji: '🦞',
     workflow: 'table_buffet',
     costingMethod: 'PERIODIC_PAX',
-    costingBadge: 'Kiểm kê định kỳ + Định mức/Khách (Pax)',
+    costingBadge: 'Chốt cân cuối ca (Đầu + Nhập − Cuối) + Phân bổ Rổ Hạng Vé',
     costingSummary:
-      'Không trừ kho từng miếng thịt khách lấy trên quầy line. Hệ thống trừ định mức bình quân theo vé khách (Pax) và chốt chính xác bằng Kiểm kê đầu ca + Nhập - Cuối ca.',
+      'Bán vé giá cố định ăn không giới hạn (199K / 289K / 399K). Không trừ kho từng đĩa khách gọi; cuối ca chỉ cân 6–10 nhóm thịt/hải sản chính rồi phân bổ chính xác theo 3 rổ hạng vé để biết ngay vé nào lãi nhiều, vé nào sát vốn.',
     benchmarkMin: 32,
     benchmarkMax: 38,
     targetFoodCost: 35,
-    tagline: 'Quản lý vé khách, đồng hồ bàn 90–120 phút & kiểm soát thất thoát thực phẩm cuối ca',
+    tagline: 'Bán vé 3 hạng (Tiêu Chuẩn / Hải Sản / VIP), khóa món theo hạng vé & tính lãi thực tế chốt ca 5 phút',
     keyLeakagePoints: [
-      'Khách lấy thừa bỏ lại hoặc nhân viên gắp hải sản đắt tiền vượt định mức.',
-      'Thịt đông lạnh rã đông mất nước làm lệch trọng lượng thực tế.',
-      'Không tách riêng doanh thu vé người lớn / trẻ em và đồ uống gọi thêm.',
+      'Khách mua vé rẻ nhưng gọi nhầm hoặc nhân viên mang ra món hải sản/bò của vé cao.',
+      'Chủ quán chỉ nhìn tổng doanh thu mà không biết hạng vé 289K hay 399K mới là vé đang lỗ.',
+      'Hải sản, bò Wagyu rã đông mất nước hoặc khách bỏ thừa nhiều trên quầy line.',
     ],
     expertAdvice:
-      'Chốt cân 10 nhóm nguyên liệu đắt nhất (bò Mỹ, hải sản, phô mai) mỗi cuối ca. Nếu thực tế vượt định mức > 8%, kiểm tra ngay khâu sơ chế hoặc quầy line.',
-    recommendedFeatures: ['Sơ đồ bàn có đồng hồ đếm giờ Buffet', 'Tính Food Cost theo lượt khách (Pax)', 'Kiểm kê & chênh lệch cuối ca'],
+      'Áp dụng chế độ Chốt Ca 5 Phút: chỉ cân nhóm đắt tiền (bò Mỹ, tôm, mực, Wagyu, cá hồi), còn rau nấm/nước lẩu tính khoán theo khách quy đổi. Luôn khóa món hạng cao trên menu QR để tránh thất thoát.',
+    recommendedFeatures: ['Phân hạng vé 199K / 289K / 399K', 'Khóa món 0đ theo vé & mời nâng vé QR', 'Tính lãi thực từng hạng vé bằng 3 rổ chi phí'],
     accentColor: '#C93B3B',
+  },
+  {
+    id: 'set_combo',
+    name: 'Lẩu / Nướng Set & Combo',
+    shortName: 'Set & Combo',
+    emoji: '🍱',
+    workflow: 'table_service',
+    costingMethod: 'MAC',
+    costingBadge: 'BOM theo Set/Suất cố định + Yield % + MAC',
+    costingSummary:
+      'Khách gọi theo suất/set định lượng cố định (VD: Set Nướng 199K/người, Set Hải Sản 269K/người). Hệ thống trừ kho chính xác từng đĩa thịt theo BOM có tính hao hụt sơ chế (Yield %) và giá vốn MAC.',
+    benchmarkMin: 30,
+    benchmarkMax: 35,
+    targetFoodCost: 32,
+    tagline: 'Bán theo set/combo cố định đầu người — kiểm soát chặt định lượng từng đĩa thịt và đồ ăn kèm',
+    keyLeakagePoints: [
+      'Khác với Buffet tự chọn, bếp bày thừa thịt so với định mức của Set là mất ngay 5–8% lợi nhuận.',
+      'Không trừ hao hụt lọc mỡ/gân (Yield %) khi tính giá vốn Set thịt bò/sườn heo.',
+      'Khách gọi thêm đĩa lẻ hoặc nước uống nhưng không tách riêng khỏi doanh thu Set.',
+    ],
+    expertAdvice:
+      'Chia sẵn khay/đĩa đúng định lượng của từng Set trước giờ mở bán để bếp ra món nhanh và hạn chế tối đa hao hụt.',
+    recommendedFeatures: ['Định lượng BOM chuẩn cho từng Set', 'Quản lý bàn có đồng hồ & gọi thêm món lẻ', 'Tự động tính hao hụt sơ chế (Yield %)'],
+    accentColor: '#B84A39',
   },
   {
     id: 'hotpot_bbq',
@@ -169,7 +193,7 @@ export const BUSINESS_MODELS: BusinessModelMeta[] = [
     expertAdvice:
       'Dùng cân điện tử chia sẵn túi/khay thịt cho mỗi tô vào buổi sáng trước giờ mở cửa để giảm 90% thất thoát và ra món siêu nhanh.',
     recommendedFeatures: ['Sơ đồ bàn + bán mang về song song', 'Quản lý định lượng tô Thường/Đặc biệt', 'Cảnh báo Food Cost vượt 40%'],
-    accentColor: '#B84A39',
+    accentColor: '#A14A32',
   },
   {
     id: 'cloud_kitchen',
