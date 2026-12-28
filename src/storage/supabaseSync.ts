@@ -31,29 +31,40 @@ CREATE TABLE IF NOT EXISTS public.fnb_qr_requests (
 CREATE INDEX IF NOT EXISTS idx_fnb_qr_requests_ws_model_created
   ON public.fnb_qr_requests (workspace_code, model_id, created_at DESC);
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.fnb_store_states TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.fnb_qr_requests TO anon, authenticated;
+
 -- LƯU Ý BẢO MẬT: Policy bên dưới phục vụ giai đoạn chạy thử (trial).
 -- Trước khi thương mại hóa SaaS nhiều quán, cần bật Supabase Auth và siết policy theo auth.uid().
 ALTER TABLE public.fnb_store_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fnb_qr_requests ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "trial_fnb_store_states_all" ON public.fnb_store_states;
-CREATE POLICY "trial_fnb_store_states_all"
-  ON public.fnb_store_states
-  FOR ALL
-  TO anon, authenticated
-  USING (TRUE)
-  WITH CHECK (TRUE);
-
-DROP POLICY IF EXISTS "trial_fnb_qr_requests_all" ON public.fnb_qr_requests;
-CREATE POLICY "trial_fnb_qr_requests_all"
-  ON public.fnb_qr_requests
-  FOR ALL
-  TO anon, authenticated
-  USING (TRUE)
-  WITH CHECK (TRUE);
-
 DO $$
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'fnb_store_states' AND policyname = 'trial_fnb_store_states_all'
+  ) THEN
+    CREATE POLICY "trial_fnb_store_states_all"
+      ON public.fnb_store_states
+      FOR ALL
+      TO anon, authenticated
+      USING (TRUE)
+      WITH CHECK (TRUE);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'fnb_qr_requests' AND policyname = 'trial_fnb_qr_requests_all'
+  ) THEN
+    CREATE POLICY "trial_fnb_qr_requests_all"
+      ON public.fnb_qr_requests
+      FOR ALL
+      TO anon, authenticated
+      USING (TRUE)
+      WITH CHECK (TRUE);
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1
     FROM pg_publication_tables
