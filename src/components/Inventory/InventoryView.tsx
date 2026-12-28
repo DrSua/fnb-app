@@ -1,0 +1,673 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ClipboardCheck,
+  Download,
+  Edit2,
+  History,
+  PackagePlus,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import { BusinessModelMeta, Ingredient, StoreState } from '../../types/fnb';
+import { calcEffectiveUnitCost, calcStocktakeVariance } from '../../engine/calculations';
+import {
+  daysUntil,
+  formatDateShort,
+  formatDateTime,
+  formatDualStock,
+  formatNumber,
+  formatPercent,
+  formatVnd,
+} from '../../utils/format';
+import { exportInventoryToCsv } from '../../storage/repository';
+import { StockInModal } from './StockInModal';
+import { IngredientModal } from './IngredientModal';
+
+interface InventoryViewProps {
+  state: StoreState;
+  model: BusinessModelMeta;
+  onStockIn: (payload: {
+    ingredientId: string;
+    purchaseQty: number;
+    purchasePricePerUnit: number;
+    expiryDate?: string;
+    note?: string;
+  }) => void;
+  onRecordSpoilage: (ingredientId: string, qtyInUsage: number, note: string) => void;
+  onSaveIngredient: (ingredient: Ingredient) => void;
+  onCommitStocktake: (actualCounts: Record<string, number>, note: string) => void;
+}
+
+type InvTab = 'stock' | 'stock_in' | 'stocktake' | 'history';
+
+const CATEGORY_LABELS: Record<Ingredient['category'], string> = {
+  fresh: 'Tươi sống',
+  beverage: 'Đồ uống',
+  dry: 'Đồ khô',
+  packaging: 'Bao bì',
+  condiment: 'Sốt/Gia vị',
+  ready_made: 'Chế biến sẵn',
+};
+
+export const InventoryView: React.FC<InventoryViewProps> = ({
+  state,
+  model,
+  onStockIn,
+  onRecordSpoilage,
+  onSaveIngredient,
+  onCommitStocktake,
+}) => {
+  const [tab, setTab] = useState<InvTab>('stock');
+  const [filterCat, setFilterCat] = useState<string>('all');
+  const [stockInOpen, setStockInOpen] = useState(false);
+  const [stockInTargetId, setStockInTargetId] = useState<string | null>(null);
+  const [editIng, setEditIng] = useState<Ingredient | null>(null);
+  const [ingModalOpen, setIngModalOpen] = useState(false);
+  const [actualCounts, setActualCounts] = useState<Record<string, string>>({});
+  const [stocktakeNote, setStocktakeNote] = useState('Kiểm kê chốt cuối ca');
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2800);
+  };
+
+  // Khi vào tab Kiểm kê hoặc đổi mô hình -> điền sẵn giá trị lý thuyết để dễ nhập chênh lệch
+  React.useEffect(() => {
+    const defaults: Record<string, string> = {};
+    state.ingredients.forEach((ing) => {
+      defaults[ing.id] = String(Math.round(ing.currentStock * 100) / 100);
+    });
+    setActualCounts(defaults);
+  }, [state.modelId, state.ingredients.length]);
+
+  const totalInventoryValue = useMemo(
+    () => state.ingredients.reduce((sum, i) => sum + Math.max(0, i.currentStock) * i.unitCost, 0),
+    [state.ingredients]
+  );
+
+  const lowStockItems = useMemo(
+    () => state.ingredients.filter((i) => i.currentStock <= i.minStock),
+    [state.ingredients]
+  );
+
+  const expiringSoonItems = useMemo(
+    () =>
+      state.ingredients.filter((i) => {
+        const d = daysUntil(i.expiryDate);
+        return d !== null && d <= 3;
+      }),
+    [state.ingredients]
+  );
+
+  const filteredIngredients = useMemo(() => {
+    if (filterCat === 'all') return state.ingredients;
+    if (filterCat === 'low') return lowStockItems;
+    if (filterCat === 'expiring') return expiringSoonItems;
+    return state.ingredients.filter((i) => i.category === filterCat);
+  }, [state.ingredients, filterCat, lowStockItems, expiringSoonItems]);
+
+  const numericCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    Object.entries(actualCounts).forEach(([id, str]) => {
+      const parsed = Number(str);
+      if (str !== '' && Number.isFinite(parsed)) map[id] = parsed;
+    });
+    return map;
+  }, [actualCounts]);
+
+  const stocktakePreview = useMemo(
+    () => calcStocktakeVariance(state.ingredients, numericCounts),
+    [state.ingredients, numericCounts]
+  );
+
+  const todayPax = useMemo(
+    () => state.orders.filter((o) => o.status === 'completed').reduce((s, o) => s + o.pax, 0),
+    [state.orders]
+  );
+
+  const stockInHistory = useMemo(
+    () => state.stockMovements.filter((m) => m.type === 'stock_in'),
+    [state.stockMovements]
+  );
+
+  const handleSpoilagePrompt = (ing: Ingredient) => {
+    const input = window.prompt(
+      `Nhập số lượng hủy/hao hụt của "${ing.name}" (đơn vị: ${ing.usageUnit}):`,
+      '100'
+    );
+    if (!input) return;
+    const qty = Number(input);
+    if (!Number.isFinite(qty) || qty <= 0) return;
+    onRecordSpoilage(ing.id, qty, 'Hủy / hao hụt phát sinh');
+    showToast(`Đã ghi nhận hao hụt ${qty} ${ing.usageUnit} ${ing.name}`);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* KPI Tổng quan kho */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
+          <div className="text-[12px] font-semibold text-[#665E55]">Tổng giá trị tồn kho (theo MAC)</div>
+          <div className="text-2xl font-extrabold text-[#1E1B18] mt-1 tabular-nums">
+            {formatVnd(totalInventoryValue)}
+          </div>
+          <div className="text-[11px] text-[#8C8276] mt-0.5">{state.ingredients.length} mặt hàng nguyên liệu</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
+          <div className="text-[12px] font-semibold text-[#665E55]">Sắp hết / dưới mức tối thiểu</div>
+          <div className={`text-2xl font-extrabold mt-1 tabular-nums ${lowStockItems.length > 0 ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'}`}>
+            {lowStockItems.length} món
+          </div>
+          <div className="text-[11px] text-[#8C8276] mt-0.5">
+            {lowStockItems.length > 0 ? 'Nên tạo phiếu nhập bổ sung ngay' : 'Tồn kho đang an toàn'}
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
+          <div className="text-[12px] font-semibold text-[#665E55]">Cận hạn dùng ≤ 3 ngày (FIFO)</div>
+          <div className={`text-2xl font-extrabold mt-1 tabular-nums ${expiringSoonItems.length > 0 ? 'text-[#C87F0E]' : 'text-[#1F7A5A]'}`}>
+            {expiringSoonItems.length} lô
+          </div>
+          <div className="text-[11px] text-[#8C8276] mt-0.5">
+            {expiringSoonItems.length > 0 ? 'Ưu tiên xuất dùng trước để tránh hư hỏng' : 'Không có hàng cận date'}
+          </div>
+        </div>
+      </div>
+
+      {/* Thanh điều hướng con + Nút thao tác nhanh */}
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: 'stock' as InvTab, label: 'Tồn kho hiện tại' },
+            { id: 'stock_in' as InvTab, label: 'Lịch sử nhập (MAC)' },
+            { id: 'stocktake' as InvTab, label: 'Kiểm kê cuối ca', icon: ClipboardCheck },
+            { id: 'history' as InvTab, label: 'Thẻ kho Xuất – Nhập', icon: History },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`px-3.5 py-2 rounded-xl text-[12.5px] font-bold transition-colors ${
+                tab === t.id
+                  ? 'bg-[#1E1B18] text-white'
+                  : 'bg-[#F7F5F0] text-[#665E55] hover:bg-[#EFECE6] hover:text-[#1E1B18]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => exportInventoryToCsv(state.ingredients, state.modelId)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E5E0D7] text-[12px] font-semibold text-[#1E1B18] hover:bg-[#F7F5F0]"
+          >
+            <Download className="w-4 h-4" />
+            Xuất Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditIng(null);
+              setIngModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EFECE6] hover:bg-[#e3ddd2] text-[#1E1B18] text-[12px] font-bold"
+          >
+            <Plus className="w-4 h-4" />
+            Thêm nguyên liệu
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStockInTargetId(null);
+              setStockInOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1F7A5A] hover:bg-[#176147] text-white text-[12px] font-bold"
+          >
+            <PackagePlus className="w-4 h-4" />
+            Nhập kho mới
+          </button>
+        </div>
+      </div>
+
+      {/* Tab 1: Tồn kho hiện tại */}
+      {tab === 'stock' && (
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
+          <div className="p-3.5 border-b border-[#EFECE6] flex flex-wrap gap-1.5">
+            {[
+              { id: 'all', label: `Tất cả (${state.ingredients.length})` },
+              { id: 'low', label: `Sắp hết (${lowStockItems.length})` },
+              { id: 'expiring', label: `Cận hạn (${expiringSoonItems.length})` },
+              { id: 'fresh', label: 'Tươi sống' },
+              { id: 'beverage', label: 'Đồ uống' },
+              { id: 'packaging', label: 'Bao bì' },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilterCat(f.id)}
+                className={`px-3 py-1 rounded-full text-[11.5px] font-bold border transition-colors ${
+                  filterCat === f.id
+                    ? 'bg-[#D95D39] text-white border-[#D95D39]'
+                    : 'bg-white text-[#665E55] border-[#E5E0D7] hover:bg-[#F7F5F0]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase tracking-wider border-b border-[#E5E0D7]">
+                <tr>
+                  <th className="py-3 px-4">Nguyên liệu</th>
+                  <th className="py-3 px-3">Tồn kho thô</th>
+                  <th className="py-3 px-3 text-right">Giá vốn MAC</th>
+                  <th className="py-3 px-3 text-center">Yield</th>
+                  <th className="py-3 px-3 text-right">Giá thực tế sau sơ chế</th>
+                  <th className="py-3 px-3">Hạn dùng</th>
+                  <th className="py-3 px-4 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F2EFE9]">
+                {filteredIngredients.map((ing) => {
+                  const isLow = ing.currentStock <= ing.minStock;
+                  const days = daysUntil(ing.expiryDate);
+                  const isExpiring = days !== null && days <= 3;
+                  const effectiveUnit = calcEffectiveUnitCost(ing);
+
+                  return (
+                    <tr key={ing.id} className="hover:bg-[#FAF8F5] transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-[#1E1B18]">{ing.name}</div>
+                        <div className="text-[11px] text-[#8C8276] flex items-center gap-1.5 mt-0.5">
+                          <span className="font-mono-num">{ing.sku}</span>
+                          <span>•</span>
+                          <span>{CATEGORY_LABELS[ing.category]}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-bold tabular-nums text-[#1E1B18]">
+                          {formatDualStock(ing.currentStock, ing.usageUnit, ing.purchaseUnit, ing.conversionRate)}
+                        </div>
+                        {isLow && (
+                          <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#C93B3B] mt-0.5">
+                            <AlertTriangle className="w-3 h-3" /> Dưới ngưỡng {formatNumber(ing.minStock, 0)} {ing.usageUnit}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right tabular-nums">
+                        <div className="font-semibold">
+                          {formatVnd(ing.unitCost * ing.conversionRate)}/{ing.purchaseUnit}
+                        </div>
+                        <div className="text-[11px] text-[#8C8276]">
+                          {formatNumber(ing.unitCost, 1)}đ/{ing.usageUnit}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                            ing.yieldPercent < 95 ? 'bg-[#FEF4DF] text-[#9A6008]' : 'bg-[#EFECE6] text-[#665E55]'
+                          }`}
+                        >
+                          {ing.yieldPercent}%
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right tabular-nums font-bold text-[#1F7A5A]">
+                        {formatNumber(effectiveUnit, 1)}đ/{ing.usageUnit}
+                      </td>
+                      <td className="py-3 px-3 text-[12px]">
+                        {ing.expiryDate ? (
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-semibold ${
+                              isExpiring ? 'bg-[#FEF4DF] text-[#9A6008]' : 'text-[#665E55]'
+                            }`}
+                          >
+                            {formatDateShort(ing.expiryDate)}
+                            {days !== null && days <= 3 ? ` (còn ${days}n)` : ''}
+                          </span>
+                        ) : (
+                          <span className="text-[#B8AFA2]">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStockInTargetId(ing.id);
+                              setStockInOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#E6F4EE] text-[#1F7A5A] text-[11.5px] font-bold hover:bg-[#d4ecdf]"
+                          >
+                            + Nhập
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSpoilagePrompt(ing)}
+                            className="p-1.5 rounded-lg text-[#665E55] hover:bg-[#FDEAEA] hover:text-[#C93B3B]"
+                            title="Ghi nhận hủy / hao hụt"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditIng(ing);
+                              setIngModalOpen(true);
+                            }}
+                            className="p-1.5 rounded-lg text-[#665E55] hover:bg-[#EFECE6] hover:text-[#1E1B18]"
+                            title="Chỉnh sửa"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: Lịch sử nhập kho */}
+      {tab === 'stock_in' && (
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
+          <div className="p-4 border-b border-[#EFECE6] flex items-center justify-between">
+            <div>
+              <h3 className="font-bold text-[15px] text-[#1E1B18]">Các phiếu nhập hàng gần đây (MAC)</h3>
+              <p className="text-[12px] text-[#665E55]">
+                Mỗi lần nhập, giá vốn bình quân được tính lại tự động để báo cáo lãi/lỗ không bị sai lệch khi giá thị trường biến động.
+              </p>
+            </div>
+          </div>
+          {stockInHistory.length === 0 ? (
+            <div className="p-10 text-center text-[#8C8276] text-[13px]">
+              Chưa có phiếu nhập mới trong phiên này. Bấm nút <strong>&ldquo;Nhập kho mới&rdquo;</strong> để thử nghiệm cập nhật giá vốn MAC trực tiếp.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13px]">
+                <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
+                  <tr>
+                    <th className="py-3 px-4">Thời gian</th>
+                    <th className="py-3 px-3">Nguyên liệu</th>
+                    <th className="py-3 px-3 text-right">Số lượng nhập</th>
+                    <th className="py-3 px-3 text-right">Giá trị nhập</th>
+                    <th className="py-3 px-4">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2EFE9]">
+                  {stockInHistory.map((m) => (
+                    <tr key={m.id}>
+                      <td className="py-3 px-4 text-[12px] text-[#665E55]">{formatDateTime(m.createdAt)}</td>
+                      <td className="py-3 px-3 font-bold text-[#1E1B18]">{m.ingredientName}</td>
+                      <td className="py-3 px-3 text-right font-bold text-[#1F7A5A] tabular-nums">
+                        +{formatNumber(m.qtyChange, 0)}
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold tabular-nums">{formatVnd(m.totalValue)}</td>
+                      <td className="py-3 px-4 text-[12px] text-[#665E55]">{m.note || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Kiểm kê & Chốt hao hụt cuối ca */}
+      {tab === 'stocktake' && (
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
+          <div className="p-4 border-b border-[#EFECE6] bg-[#FAF8F5] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-[15px] text-[#1E1B18]">
+                Kiểm kê &amp; Chốt hao hụt thực tế {model.id === 'buffet' ? '(Chuẩn Buffet theo Pax)' : 'cuối ca'}
+              </h3>
+              <p className="text-[12px] text-[#665E55] mt-0.5">
+                {model.id === 'buffet'
+                  ? `Hôm nay đã phục vụ ${todayPax} lượt khách (Pax). Nhập số cân thực tế cuối ca để phát hiện vượt định mức.`
+                  : 'Nhập số lượng thực tế đếm/cân được trong kho để máy tự tính tiền chênh lệch & cân bằng tồn.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-[11px] font-semibold text-[#665E55]">Tổng chênh lệch</div>
+                <div
+                  className={`font-extrabold text-[16px] tabular-nums ${
+                    stocktakePreview.totalVarianceValue < 0 ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'
+                  }`}
+                >
+                  {stocktakePreview.totalVarianceValue >= 0 ? '+' : ''}
+                  {formatVnd(stocktakePreview.totalVarianceValue)}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onCommitStocktake(numericCounts, stocktakeNote);
+                  showToast('Đã chốt kiểm kê & cân bằng lại tồn kho thực tế!');
+                }}
+                className="px-4 py-2.5 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12.5px] font-bold transition-colors"
+              >
+                Chốt kiểm kê
+              </button>
+            </div>
+          </div>
+
+          <div className="px-4 py-2.5 border-b border-[#F2EFE9] flex items-center gap-2">
+            <span className="text-[12px] font-semibold text-[#665E55]">Ghi chú đợt kiểm kê:</span>
+            <input
+              type="text"
+              value={stocktakeNote}
+              onChange={(e) => setStocktakeNote(e.target.value)}
+              className="flex-1 max-w-md px-3 py-1.5 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-[12.5px]"
+            />
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
+                <tr>
+                  <th className="py-3 px-4">Nguyên liệu</th>
+                  <th className="py-3 px-3 text-right">Tồn lý thuyết</th>
+                  <th className="py-3 px-3 text-right w-40">Thực tế đếm được</th>
+                  <th className="py-3 px-3 text-right">Chênh lệch SL</th>
+                  <th className="py-3 px-3 text-right">Chênh lệch (đ)</th>
+                  <th className="py-3 px-4 text-center">Mức độ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F2EFE9]">
+                {state.ingredients.map((ing) => {
+                  const res = stocktakePreview.items.find((r) => r.ingredientId === ing.id);
+                  const pct = res?.variancePercent ?? 0;
+                  const diffQty = res?.varianceQty ?? 0;
+                  return (
+                    <tr key={ing.id}>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-[#1E1B18]">{ing.name}</div>
+                        <div className="text-[11px] text-[#8C8276]">
+                          {formatNumber(ing.unitCost, 1)}đ/{ing.usageUnit}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-right tabular-nums text-[#665E55]">
+                        {formatNumber(ing.currentStock, 0)} {ing.usageUnit}
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={actualCounts[ing.id] ?? ''}
+                          onChange={(e) =>
+                            setActualCounts((prev) => ({ ...prev, [ing.id]: e.target.value }))
+                          }
+                          className="w-28 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-right font-bold tabular-nums"
+                        />
+                        <span className="ml-1.5 text-[11px] text-[#665E55]">{ing.usageUnit}</span>
+                      </td>
+                      <td
+                        className={`py-3 px-3 text-right font-bold tabular-nums ${
+                          diffQty < 0 ? 'text-[#C93B3B]' : diffQty > 0 ? 'text-[#1F7A5A]' : 'text-[#8C8276]'
+                        }`}
+                      >
+                        {diffQty > 0 ? '+' : ''}
+                        {formatNumber(diffQty, 0)} {ing.usageUnit}
+                      </td>
+                      <td
+                        className={`py-3 px-3 text-right font-bold tabular-nums ${
+                          (res?.varianceValue ?? 0) < 0
+                            ? 'text-[#C93B3B]'
+                            : (res?.varianceValue ?? 0) > 0
+                            ? 'text-[#1F7A5A]'
+                            : 'text-[#8C8276]'
+                        }`}
+                      >
+                        {(res?.varianceValue ?? 0) > 0 ? '+' : ''}
+                        {formatVnd(res?.varianceValue ?? 0)}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {diffQty === 0 ? (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#E6F4EE] text-[#1F7A5A]">
+                            Khớp
+                          </span>
+                        ) : pct <= 5 ? (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF4DF] text-[#9A6008]">
+                            Lệch {formatPercent(pct)}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FDEAEA] text-[#C93B3B]">
+                            Cảnh báo {formatPercent(pct)}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {state.stocktakes.length > 0 && (
+            <div className="p-4 border-t border-[#E5E0D7] bg-[#FAF8F5]">
+              <div className="text-[12px] font-bold text-[#1E1B18] mb-2">Các đợt kiểm kê đã chốt</div>
+              <div className="space-y-1.5">
+                {state.stocktakes.slice(0, 5).map((st) => (
+                  <div
+                    key={st.id}
+                    className="flex items-center justify-between text-[12px] bg-white px-3 py-2 rounded-xl border border-[#E5E0D7]"
+                  >
+                    <span>
+                      <strong>{st.note}</strong> • {formatDateTime(st.createdAt)}
+                    </span>
+                    <span
+                      className={`font-bold tabular-nums ${
+                        st.totalVarianceValue < 0 ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'
+                      }`}
+                    >
+                      {st.totalVarianceValue >= 0 ? '+' : ''}
+                      {formatVnd(st.totalVarianceValue)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 4: Lịch sử Xuất - Nhập */}
+      {tab === 'history' && (
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
+                <tr>
+                  <th className="py-3 px-4">Thời gian</th>
+                  <th className="py-3 px-3">Loại giao dịch</th>
+                  <th className="py-3 px-3">Nguyên liệu</th>
+                  <th className="py-3 px-3 text-right">Biến động</th>
+                  <th className="py-3 px-3 text-right">Giá trị</th>
+                  <th className="py-3 px-4">Tham chiếu / Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F2EFE9]">
+                {state.stockMovements.slice(0, 60).map((m) => {
+                  const badgeMap: Record<typeof m.type, { label: string; cls: string }> = {
+                    stock_in: { label: 'Nhập kho', cls: 'bg-[#E6F4EE] text-[#1F7A5A]' },
+                    sale_deduct: { label: 'Xuất bán', cls: 'bg-[#EFECE6] text-[#1E1B18]' },
+                    stocktake_adjust: { label: 'Cân bằng KK', cls: 'bg-[#FEF4DF] text-[#9A6008]' },
+                    spoilage: { label: 'Hủy / Hao hụt', cls: 'bg-[#FDEAEA] text-[#C93B3B]' },
+                    void_return: { label: 'Hoàn kho hủy đơn', cls: 'bg-[#E6F4EE] text-[#1F7A5A]' },
+                  };
+                  const badge = badgeMap[m.type];
+                  return (
+                    <tr key={m.id}>
+                      <td className="py-2.5 px-4 text-[12px] text-[#665E55] whitespace-nowrap">
+                        {formatDateTime(m.createdAt)}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-[#1E1B18]">{m.ingredientName}</td>
+                      <td
+                        className={`py-2.5 px-3 text-right font-bold tabular-nums ${
+                          m.qtyChange >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'
+                        }`}
+                      >
+                        {m.qtyChange >= 0 ? '+' : ''}
+                        {formatNumber(m.qtyChange, 1)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums text-[#665E55]">
+                        {formatVnd(m.totalValue)}
+                      </td>
+                      <td className="py-2.5 px-4 text-[12px] text-[#665E55]">
+                        {m.referenceCode ? `${m.referenceCode} • ` : ''}
+                        {m.note || '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#1E1B18] text-white px-5 py-2.5 rounded-full shadow-xl text-[13px] font-semibold">
+          {toast}
+        </div>
+      )}
+
+      <StockInModal
+        open={stockInOpen}
+        ingredients={state.ingredients}
+        initialIngredientId={stockInTargetId}
+        onConfirm={(payload) => {
+          onStockIn(payload);
+          showToast('Đã nhập kho & cập nhật lại giá vốn bình quân (MAC)!');
+        }}
+        onClose={() => setStockInOpen(false)}
+      />
+
+      <IngredientModal
+        open={ingModalOpen}
+        initial={editIng}
+        onSave={(ing) => {
+          onSaveIngredient(ing);
+          showToast(editIng ? 'Đã cập nhật nguyên liệu' : 'Đã thêm nguyên liệu mới');
+        }}
+        onClose={() => setIngModalOpen(false)}
+      />
+    </div>
+  );
+};

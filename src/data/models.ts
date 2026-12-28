@@ -1,0 +1,207 @@
+import { BusinessModelId, BusinessModelMeta } from '../types/fnb';
+
+// Danh mục 8 mô hình F&B chuyên sâu kèm khuyến nghị phương pháp tính toán giá vốn & kiểm kho
+export const BUSINESS_MODELS: BusinessModelMeta[] = [
+  {
+    id: 'buffet',
+    name: 'Buffet Lẩu / Nướng / Hải Sản',
+    shortName: 'Buffet',
+    emoji: '🦞',
+    workflow: 'table_buffet',
+    costingMethod: 'PERIODIC_PAX',
+    costingBadge: 'Kiểm kê định kỳ + Định mức/Khách (Pax)',
+    costingSummary:
+      'Không trừ kho từng miếng thịt khách lấy trên quầy line. Hệ thống trừ định mức bình quân theo vé khách (Pax) và chốt chính xác bằng Kiểm kê đầu ca + Nhập - Cuối ca.',
+    benchmarkMin: 32,
+    benchmarkMax: 38,
+    targetFoodCost: 35,
+    tagline: 'Quản lý vé khách, đồng hồ bàn 90–120 phút & kiểm soát thất thoát thực phẩm cuối ca',
+    keyLeakagePoints: [
+      'Khách lấy thừa bỏ lại hoặc nhân viên gắp hải sản đắt tiền vượt định mức.',
+      'Thịt đông lạnh rã đông mất nước làm lệch trọng lượng thực tế.',
+      'Không tách riêng doanh thu vé người lớn / trẻ em và đồ uống gọi thêm.',
+    ],
+    expertAdvice:
+      'Chốt cân 10 nhóm nguyên liệu đắt nhất (bò Mỹ, hải sản, phô mai) mỗi cuối ca. Nếu thực tế vượt định mức > 8%, kiểm tra ngay khâu sơ chế hoặc quầy line.',
+    recommendedFeatures: ['Sơ đồ bàn có đồng hồ đếm giờ Buffet', 'Tính Food Cost theo lượt khách (Pax)', 'Kiểm kê & chênh lệch cuối ca'],
+    accentColor: '#C93B3B',
+  },
+  {
+    id: 'hotpot_bbq',
+    name: 'Quán Lẩu & Nướng (Gọi món)',
+    shortName: 'Lẩu & Nướng',
+    emoji: '🍲',
+    workflow: 'table_service',
+    costingMethod: 'MAC',
+    costingBadge: 'BOM định lượng + Hao hụt sơ chế (Yield) + MAC',
+    costingSummary:
+      'Mỗi đĩa thịt/nồi lẩu gắn công thức (BOM) cố định và tỷ lệ thu hồi sau sơ chế (Yield %). Giá vốn cập nhật tự động theo Bình quân gia quyền di động (MAC).',
+    benchmarkMin: 30,
+    benchmarkMax: 35,
+    targetFoodCost: 32,
+    tagline: 'Sơ đồ bàn linh hoạt, lưu món đang ăn, kiểm soát hao hụt cắt thái thịt tươi',
+    keyLeakagePoints: [
+      'Thịt bò/heo cắt vụn hao 8–15% nhưng chỉ nhập giá mua thô mà quên tính Yield.',
+      'Nước lẩu cốt và sốt chấm hao theo nồi nhưng bếp múc bằng cảm tính.',
+      'Giá thịt biến động mạnh theo tuần làm báo cáo lãi sai nếu không cập nhật MAC.',
+    ],
+    expertAdvice:
+      'Luôn cân thử 10kg thịt thô trước và sau khi lọc mỡ/gân để điền đúng tỷ lệ Yield %. Dùng muôi định lượng chuẩn cho nước lẩu và sốt ướp.',
+    recommendedFeatures: ['Lưu đơn vào bàn đang phục vụ', 'Tự động tính lượng thịt thô cần trừ', 'Cập nhật giá nhập MAC trực quan'],
+    accentColor: '#D95D39',
+  },
+  {
+    id: 'milk_tea',
+    name: 'Tiệm Trà Sữa',
+    shortName: 'Trà Sữa',
+    emoji: '🧋',
+    workflow: 'counter_custom',
+    costingMethod: 'FIFO',
+    costingBadge: 'BOM Size/Topping + Bao bì + FIFO hạn dùng',
+    costingSummary:
+      'Trừ kho tự động theo hệ số Size (M = 1x, L = 1.35x), lượng topping, và cộng đúng ly/nắp/ống hút khi bán mang đi. Theo dõi hạn dùng mẻ trà/sữa theo FIFO.',
+    benchmarkMin: 22,
+    benchmarkMax: 28,
+    targetFoodCost: 25,
+    tagline: 'Chọn nhanh Size, đường/đá, topping — tự động trừ bao bì và in số thứ tự pha chế',
+    keyLeakagePoints: [
+      'Pha chế rót sữa đặc/syrup quá tay (+10ml/ly là mất 3–4% lợi nhuận tháng).',
+      'Trân châu, pudding nấu quá nhiều cuối ngày phải đổ bỏ mà không ghi nhận hủy hàng.',
+      'Quên tính chi phí ly nhựa, màng ép, ống hút, túi chữ T vào giá vốn.',
+    ],
+    expertAdvice:
+      'Đầu tư jigger đong chuẩn và tách riêng mục Bao bì mang đi. Đặt giá trên app giao hàng theo công thức Giá quán ÷ (1 - % phí sàn).',
+    recommendedFeatures: ['Tùy biến Size, Đường/Đá, Topping 1 chạm', 'In số thứ tự quầy (Queue)', 'Tự cộng bao bì khi mang đi / giao app'],
+    accentColor: '#8B5A2B',
+  },
+  {
+    id: 'coffee',
+    name: 'Tiệm Cafe',
+    shortName: 'Tiệm Cafe',
+    emoji: '☕',
+    workflow: 'table_and_counter',
+    costingMethod: 'FIFO',
+    costingBadge: 'BOM theo Shot/ml + Trừ trực tiếp bánh + FIFO',
+    costingSummary:
+      'Quản lý hạt cafe theo gram/shot, sữa tươi theo ml (theo dõi hạn dùng ngắn ngày bằng FIFO), còn bánh ngọt/đồ đóng chai trừ trực tiếp từng cái.',
+    benchmarkMin: 20,
+    benchmarkMax: 26,
+    targetFoodCost: 22,
+    tagline: 'Vừa phục vụ tại bàn vừa bán mang đi nhanh, kiểm soát hạn dùng sữa tươi & bánh',
+    keyLeakagePoints: [
+      'Hao hụt chỉnh cối xay espresso mỗi sáng và test máy (thường 5–8% lượng hạt).',
+      'Sữa tươi mở nắp quá hạn hoặc bánh lạnh hết date không ghi nhận spoilage.',
+      'Pha nhầm đơn hoặc tặng khách quen không bấm đơn 0đ trên máy.',
+    ],
+    expertAdvice:
+      'Bật cảnh báo hết hạn trước 3 ngày trong mục Kho để ưu tiên chạy khuyến mãi cho bánh ngọt và sữa thanh trùng.',
+    recommendedFeatures: ['Chế độ bán song song Tại bàn & Mang đi', 'Cảnh báo cận hạn dùng FIFO', 'Biểu đồ món sinh lời cao (Menu Engineering)'],
+    accentColor: '#5C4033',
+  },
+  {
+    id: 'snacks',
+    name: 'Quán Ăn Vặt',
+    shortName: 'Ăn Vặt',
+    emoji: '🍢',
+    workflow: 'quick_counter',
+    costingMethod: 'BATCH_BOM',
+    costingBadge: 'Phân loại ABC (BOM món chính + % gia vị/dầu)',
+    costingSummary:
+      'Không cần cân từng gram tương ớt hay giọt dầu chiên. Áp dụng BOM cho nguyên liệu đắt (cá viên, phô mai, gà), còn gia vị/dầu chiên phân bổ tự động 4–6% giá bán.',
+    benchmarkMin: 28,
+    benchmarkMax: 35,
+    targetFoodCost: 30,
+    tagline: 'Order siêu tốc cho menu nhiều món nhỏ, bán theo combo tiết kiệm thời gian kiểm kho',
+    keyLeakagePoints: [
+      'Quá nhiều món lặt vặt khiến chủ quán nản khi phải cân đếm 100 loại gia vị.',
+      'Dầu chiên thay thường xuyên nhưng không tính vào giá vốn món chiên.',
+      'Giá bán thấp (15k–35k) dễ lỗ nặng nếu chạy giảm giá sâu trên app.',
+    ],
+    expertAdvice:
+      'Chỉ quản lý tồn kho chặt nhóm A (nguyên liệu chiếm 70% tiền nhập hàng). Dùng combo 2–3 món kèm nước giải khát để đẩy giá trị đơn trung bình.',
+    recommendedFeatures: ['Gọi món nhanh 1 chạm', 'Tự cộng % phụ phí dầu chiên & sốt chấm', 'Phân tích lãi gộp từng món vặt'],
+    accentColor: '#D98A16',
+  },
+  {
+    id: 'take_away',
+    name: 'Take Away / Bán Mang Đi',
+    shortName: 'Take Away',
+    emoji: '🥡',
+    workflow: 'express_queue',
+    costingMethod: 'MAC',
+    costingBadge: 'BOM nhanh + 100% Bao bì bắt buộc + MAC',
+    costingSummary:
+      '100% đơn hàng đều tự động trừ trọn bộ hộp, ly, nắp, túi, thìa/đũa vào giá vốn. Tối ưu thao tác bấm đơn và in số chờ trong vòng 5 giây giờ cao điểm.',
+    benchmarkMin: 25,
+    benchmarkMax: 32,
+    targetFoodCost: 28,
+    tagline: 'Tốc độ thu ngân tối đa, thanh toán VietQR 1 chạm và kiểm soát chặt chi phí bao bì',
+    keyLeakagePoints: [
+      'Bao bì (hộp giấy, túi kraft, muỗng gỗ) chiếm tới 6–10% doanh thu nhưng hay bị bỏ quên.',
+      'Hết hàng giờ cao điểm sáng/trưa do không có ngưỡng cảnh báo tồn kho tối thiểu.',
+      'Thất thoát tiền mặt giờ đông khách khi không có hóa đơn/số thứ tự đối chiếu.',
+    ],
+    expertAdvice:
+      'Bật mã VietQR động đúng số tiền để giảm tối đa thời gian thối tiền mặt giờ cao điểm và chống gian lận bill giả.',
+    recommendedFeatures: ['Số thứ tự nhận hàng (Queue #)', 'Tự trừ 100% bao bì mang đi', 'Thanh toán VietQR đúng số tiền'],
+    accentColor: '#1F7A5A',
+  },
+  {
+    id: 'rice_noodle',
+    name: 'Cơm / Bún / Phở (Đề xuất)',
+    shortName: 'Cơm / Bún / Phở',
+    emoji: '🍜',
+    isTrendingSuggestion: true,
+    workflow: 'table_and_counter',
+    costingMethod: 'BATCH_BOM',
+    costingBadge: 'Định mức mẻ nước dùng (Batch) + BOM thịt',
+    costingSummary:
+      'Tính giá vốn 1 nồi nước dùng/mẻ sốt rồi chia đều số tô bán ra. Nguyên liệu chính (thịt bò, gà, chả) trừ theo gram từng tô và chốt nhanh cuối ngày.',
+    benchmarkMin: 33,
+    benchmarkMax: 40,
+    targetFoodCost: 36,
+    tagline: 'Mô hình thịnh hành quanh năm — kiểm soát chính xác nồi nước dùng và định lượng thịt',
+    keyLeakagePoints: [
+      'Bán đông khách nhưng cuối tháng không thấy tiền vì thịt bốc tay không đồng đều.',
+      'Nồi nước dùng dư cuối ngày hoặc bún/cơm nấu thừa bị chua phải đổ bỏ.',
+      'Chưa tách rõ định lượng tô Thường / tô Đặc biệt / thêm topping thịt.',
+    ],
+    expertAdvice:
+      'Dùng cân điện tử chia sẵn túi/khay thịt cho mỗi tô vào buổi sáng trước giờ mở cửa để giảm 90% thất thoát và ra món siêu nhanh.',
+    recommendedFeatures: ['Sơ đồ bàn + bán mang về song song', 'Quản lý định lượng tô Thường/Đặc biệt', 'Cảnh báo Food Cost vượt 40%'],
+    accentColor: '#B84A39',
+  },
+  {
+    id: 'cloud_kitchen',
+    name: 'Bếp Online / Cloud Kitchen (Đề xuất)',
+    shortName: 'Cloud Kitchen',
+    emoji: '🛵',
+    isTrendingSuggestion: true,
+    workflow: 'delivery_channels',
+    costingMethod: 'MAC',
+    costingBadge: 'BOM + Bao bì giao xa + Lãi ròng sau phí sàn',
+    costingSummary:
+      'Tính lợi nhuận đóng góp THỰC (Net Contribution) sau khi trừ cùng lúc: Giá vốn món + Bao bì chống tràn + Chiết khấu sàn giao hàng (20–30%).',
+    benchmarkMin: 25,
+    benchmarkMax: 30,
+    targetFoodCost: 27,
+    tagline: 'Xu hướng tiết kiệm mặt bằng — tách bạch doanh thu & lãi ròng GrabFood, ShopeeFood, BeFood',
+    keyLeakagePoints: [
+      'Chủ quán nhìn doanh thu app tăng vọt nhưng thực tế lỗ vì phí sàn + khuyến mãi chiếm 35–45%.',
+      'Chi phí hộp giữ nhiệt, băng keo niêm phong, túi giữ đá cao hơn bán tại chỗ gấp đôi.',
+      'Đặt chung 1 mức giá cho cả quán và app giao hàng.',
+    ],
+    expertAdvice:
+      'Tuyệt đối không dùng chung giá bán tại chỗ cho app. Dùng ngay công cụ Trợ lý định giá trong mục Thực đơn để tính giá niêm yết trên từng sàn.',
+    recommendedFeatures: ['Chọn kênh bán GrabFood/ShopeeFood/BeFood', 'Hiển thị lãi ròng sau phí sàn ngay trên giỏ hàng', 'Trợ lý định giá chống lỗ trên app'],
+    accentColor: '#00875A',
+  },
+];
+
+export const BUSINESS_MODEL_MAP: Record<BusinessModelId, BusinessModelMeta> = BUSINESS_MODELS.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<BusinessModelId, BusinessModelMeta>
+);

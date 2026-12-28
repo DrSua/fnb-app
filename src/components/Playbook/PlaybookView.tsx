@@ -1,0 +1,384 @@
+import React, { useMemo, useState } from 'react';
+import { Calculator, CheckCircle2, Cloud, Layers, Rocket, ShieldCheck } from 'lucide-react';
+import { BUSINESS_MODELS } from '../../data/models';
+import { BusinessModelId, BusinessModelMeta } from '../../types/fnb';
+import { calcBreakEven } from '../../engine/calculations';
+import { formatCompactVnd, formatPercent, formatVnd } from '../../utils/format';
+
+interface PlaybookViewProps {
+  activeModel: BusinessModelMeta;
+  onSwitchModel: (modelId: BusinessModelId) => void;
+}
+
+export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, onSwitchModel }) => {
+  const [fixedCost, setFixedCost] = useState(45_000_000);
+  const [avgOrderValue, setAvgOrderValue] = useState(activeModel.id === 'buffet' ? 520_000 : activeModel.id === 'hotpot_bbq' ? 360_000 : 65_000);
+  const [foodCostPct, setFoodCostPct] = useState(activeModel.targetFoodCost);
+  const [deliveryShare, setDeliveryShare] = useState(activeModel.id === 'cloud_kitchen' ? 85 : activeModel.id === 'milk_tea' ? 40 : 15);
+  const [commissionPct, setCommissionPct] = useState(25);
+  const [otherVarPct, setOtherVarPct] = useState(5);
+  const [expectedOrdersDaily, setExpectedOrdersDaily] = useState(45);
+
+  React.useEffect(() => {
+    setFoodCostPct(activeModel.targetFoodCost);
+    setAvgOrderValue(activeModel.id === 'buffet' ? 520_000 : activeModel.id === 'hotpot_bbq' ? 360_000 : activeModel.id === 'milk_tea' ? 62_000 : activeModel.id === 'cloud_kitchen' ? 95_000 : 55_000);
+    setDeliveryShare(activeModel.id === 'cloud_kitchen' ? 85 : activeModel.id === 'milk_tea' ? 40 : activeModel.id === 'buffet' ? 0 : 20);
+  }, [activeModel.id]);
+
+  const result = useMemo(
+    () =>
+      calcBreakEven({
+        fixedCostPerMonth: fixedCost,
+        avgOrderValue,
+        avgFoodCostPercent: foodCostPct,
+        deliverySharePercent: deliveryShare,
+        avgCommissionPercent: commissionPct,
+        otherVariablePercent: otherVarPct,
+      }),
+    [fixedCost, avgOrderValue, foodCostPct, deliveryShare, commissionPct, otherVarPct]
+  );
+
+  const projectedMonthlyRevenue = expectedOrdersDaily * avgOrderValue * 30;
+  const projectedMonthlyProfit =
+    projectedMonthlyRevenue * result.contributionMarginRatio - fixedCost;
+
+  return (
+    <div className="space-y-5">
+      {/* Banner tóm tắt phương pháp đang áp dụng */}
+      <div className="rounded-2xl bg-[#1E1B18] text-white p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1.5 max-w-3xl">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/25 text-[#FFB49A] text-[11px] font-bold">
+            Phương pháp đang áp dụng: {activeModel.emoji} {activeModel.shortName}
+          </div>
+          <h2 className="text-xl font-extrabold">{activeModel.costingBadge}</h2>
+          <p className="text-[13px] text-[#C8C0B4] leading-relaxed">{activeModel.costingSummary}</p>
+        </div>
+        <div className="bg-white/10 rounded-2xl p-4 border border-white/10 shrink-0 text-center min-w-[170px]">
+          <div className="text-[11px] text-[#C8C0B4]">Ngưỡng Food Cost chuẩn</div>
+          <div className="text-2xl font-extrabold text-[#6EE7B7] tabular-nums mt-0.5">
+            {activeModel.benchmarkMin}%–{activeModel.benchmarkMax}%
+          </div>
+          <div className="text-[10.5px] text-[#B8AFA2] mt-1">Tối ưu cho vận hành VN</div>
+        </div>
+      </div>
+
+      {/* Điểm thất thoát & lời khuyên chuyên gia cho mô hình đang chọn */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5">
+          <h3 className="font-bold text-[15px] text-[#C93B3B] mb-2.5">
+            3 điểm dễ thất thoát nhất của {activeModel.shortName}
+          </h3>
+          <ul className="space-y-2 text-[13px] text-[#1E1B18]">
+            {activeModel.keyLeakagePoints.map((pt, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span className="w-5 h-5 rounded-full bg-[#FDEAEA] text-[#C93B3B] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  {i + 1}
+                </span>
+                <span>{pt}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="bg-[#E6F4EE] rounded-2xl border border-[#1F7A5A]/25 p-5">
+          <h3 className="font-bold text-[15px] text-[#1F7A5A] mb-2.5">Lời khuyên chuyên gia F&amp;B</h3>
+          <p className="text-[13.5px] text-[#1E1B18] leading-relaxed">{activeModel.expertAdvice}</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {activeModel.recommendedFeatures.map((f) => (
+              <span
+                key={f}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-[#1F7A5A] text-[11.5px] font-semibold border border-[#1F7A5A]/20"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" /> {f}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Máy tính Điểm hòa vốn & Lợi nhuận tương tác */}
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Calculator className="w-5 h-5 text-[#D95D39]" />
+          <div>
+            <h3 className="font-bold text-[16px] text-[#1E1B18]">
+              Máy tính Điểm hòa vốn &amp; Dự phóng lợi nhuận (Trước khi mở quán / thương mại hóa)
+            </h3>
+            <p className="text-[12px] text-[#665E55]">
+              Kéo các thanh trượt để tính chính xác mỗi ngày cần bán bao nhiêu đơn mới có lãi.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="space-y-1 text-[12.5px]">
+              <div className="flex justify-between">
+                <span className="font-semibold text-[#1E1B18]">Chi phí cố định / tháng</span>
+                <span className="font-bold text-[#D95D39] tabular-nums">{formatCompactVnd(fixedCost)}</span>
+              </div>
+              <input
+                type="range"
+                min={10_000_000}
+                max={250_000_000}
+                step={5_000_000}
+                value={fixedCost}
+                onChange={(e) => setFixedCost(Number(e.target.value))}
+                className="w-full accent-[#D95D39]"
+              />
+              <span className="text-[10.5px] text-[#8C8276]">Thuê mặt bằng + lương cứng + điện nước</span>
+            </label>
+
+            <label className="space-y-1 text-[12.5px]">
+              <div className="flex justify-between">
+                <span className="font-semibold text-[#1E1B18]">Giá trị trung bình 1 đơn</span>
+                <span className="font-bold text-[#D95D39] tabular-nums">{formatVnd(avgOrderValue)}</span>
+              </div>
+              <input
+                type="range"
+                min={25_000}
+                max={800_000}
+                step={5_000}
+                value={avgOrderValue}
+                onChange={(e) => setAvgOrderValue(Number(e.target.value))}
+                className="w-full accent-[#D95D39]"
+              />
+            </label>
+
+            <label className="space-y-1 text-[12.5px]">
+              <div className="flex justify-between">
+                <span className="font-semibold text-[#1E1B18]">Tỷ lệ giá vốn (Food Cost %)</span>
+                <span className="font-bold text-[#D95D39] tabular-nums">{foodCostPct}%</span>
+              </div>
+              <input
+                type="range"
+                min={15}
+                max={60}
+                value={foodCostPct}
+                onChange={(e) => setFoodCostPct(Number(e.target.value))}
+                className="w-full accent-[#D95D39]"
+              />
+            </label>
+
+            <label className="space-y-1 text-[12.5px]">
+              <div className="flex justify-between">
+                <span className="font-semibold text-[#1E1B18]">% doanh thu qua App giao hàng</span>
+                <span className="font-bold text-[#D95D39] tabular-nums">{deliveryShare}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={deliveryShare}
+                onChange={(e) => setDeliveryShare(Number(e.target.value))}
+                className="w-full accent-[#D95D39]"
+              />
+            </label>
+
+            <label className="space-y-1 text-[12.5px]">
+              <div className="flex justify-between">
+                <span className="font-semibold text-[#1E1B18]">Phí sàn TB / Chi phí biến đổi khác</span>
+                <span className="font-bold text-[#D95D39] tabular-nums">{commissionPct}% / {otherVarPct}%</span>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  max={45}
+                  value={commissionPct}
+                  onChange={(e) => setCommissionPct(Number(e.target.value) || 0)}
+                  className="w-1/2 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-[12.5px] tabular-nums"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  value={otherVarPct}
+                  onChange={(e) => setOtherVarPct(Number(e.target.value) || 0)}
+                  className="w-1/2 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-[12.5px] tabular-nums"
+                />
+              </div>
+            </label>
+
+            <label className="space-y-1 text-[12.5px]">
+              <div className="flex justify-between">
+                <span className="font-semibold text-[#1E1B18]">Số đơn dự kiến bán / ngày</span>
+                <span className="font-bold text-[#1F7A5A] tabular-nums">{expectedOrdersDaily} đơn/ngày</span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={300}
+                step={5}
+                value={expectedOrdersDaily}
+                onChange={(e) => setExpectedOrdersDaily(Number(e.target.value))}
+                className="w-full accent-[#1F7A5A]"
+              />
+            </label>
+          </div>
+
+          <div className="lg:col-span-5 rounded-2xl bg-[#F7F5F0] border border-[#E5E0D7] p-4 flex flex-col justify-between space-y-3">
+            {result.isFeasible ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-white rounded-xl p-3 border border-[#E5E0D7]">
+                    <div className="text-[11px] text-[#665E55]">Hòa vốn / tháng</div>
+                    <div className="font-extrabold text-[17px] text-[#1E1B18] tabular-nums mt-0.5">
+                      {formatCompactVnd(result.breakEvenRevenueMonthly)}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl p-3 border border-[#E5E0D7]">
+                    <div className="text-[11px] text-[#665E55]">Hòa vốn / ngày</div>
+                    <div className="font-extrabold text-[17px] text-[#D95D39] tabular-nums mt-0.5">
+                      {formatVnd(result.breakEvenRevenueDaily)}
+                    </div>
+                  </div>
+                </div>
+                <div className="bg-[#1E1B18] text-white rounded-xl p-3.5 flex items-center justify-between">
+                  <div>
+                    <div className="text-[11px] text-[#C8C0B4]">Mốc đơn tối thiểu để hòa vốn</div>
+                    <div className="text-2xl font-extrabold text-[#FFB49A] tabular-nums">
+                      {result.breakEvenOrdersDaily} đơn/ngày
+                    </div>
+                  </div>
+                  <div className="text-right text-[11px] text-[#C8C0B4]">
+                    <div>Biên đóng góp</div>
+                    <div className="font-bold text-white text-[14px] tabular-nums">
+                      {formatPercent(result.contributionMarginRatio * 100)}
+                    </div>
+                  </div>
+                </div>
+                <div
+                  className={`rounded-xl p-3.5 border ${
+                    projectedMonthlyProfit >= 0
+                      ? 'bg-[#E6F4EE] border-[#1F7A5A]/30 text-[#1F7A5A]'
+                      : 'bg-[#FDEAEA] border-[#C93B3B]/30 text-[#C93B3B]'
+                  }`}
+                >
+                  <div className="text-[11.5px] font-semibold">
+                    Với {expectedOrdersDaily} đơn/ngày (Doanh thu {formatCompactVnd(projectedMonthlyRevenue)}/tháng):
+                  </div>
+                  <div className="text-xl font-extrabold tabular-nums mt-0.5">
+                    {projectedMonthlyProfit >= 0 ? 'Lãi ròng ' : 'Đang lỗ '}
+                    {formatCompactVnd(Math.abs(projectedMonthlyProfit))}/tháng
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="p-6 text-center text-[#C93B3B] font-bold">
+                Chi phí biến đổi (Food Cost + Phí sàn + Khác) đang ≥ 100% — cần tăng giá bán hoặc giảm chiết khấu!
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bảng so sánh 8 mô hình F&B */}
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
+        <div className="p-4 border-b border-[#EFECE6]">
+          <h3 className="font-bold text-[15.5px] text-[#1E1B18]">
+            So sánh 8 mô hình F&amp;B &amp; phương pháp tính Nhập – Bán chính xác nhất
+          </h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[12.5px]">
+            <thead className="bg-[#FAF8F5] text-[#665E55] text-[11px] uppercase border-b border-[#E5E0D7]">
+              <tr>
+                <th className="py-3 px-4">Mô hình</th>
+                <th className="py-3 px-3">Phương pháp tính chuẩn</th>
+                <th className="py-3 px-3 text-center">Food Cost chuẩn</th>
+                <th className="py-3 px-4 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F2EFE9]">
+              {BUSINESS_MODELS.map((m) => {
+                const isActive = m.id === activeModel.id;
+                return (
+                  <tr key={m.id} className={isActive ? 'bg-[#FDEEE9]/60' : 'hover:bg-[#FAF8F5]'}>
+                    <td className="py-3 px-4">
+                      <div className="font-bold text-[#1E1B18] flex items-center gap-2">
+                        <span className="text-lg">{m.emoji}</span>
+                        <span>{m.name}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className="font-semibold text-[#1E1B18]">{m.costingBadge}</div>
+                      <div className="text-[11px] text-[#665E55] mt-0.5 line-clamp-2">{m.costingSummary}</div>
+                    </td>
+                    <td className="py-3 px-3 text-center font-bold text-[#1F7A5A] tabular-nums whitespace-nowrap">
+                      {m.benchmarkMin}%–{m.benchmarkMax}%
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onSwitchModel(m.id)}
+                        className={`px-3 py-1.5 rounded-xl text-[11.5px] font-bold whitespace-nowrap ${
+                          isActive
+                            ? 'bg-[#D95D39] text-white'
+                            : 'bg-[#EFECE6] text-[#1E1B18] hover:bg-[#1E1B18] hover:text-white'
+                        }`}
+                      >
+                        {isActive ? 'Đang dùng' : 'Chuyển thử'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Kiến trúc Miễn phí 0đ & Lộ trình Thương mại hóa */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-[#1F7A5A]/40 p-5 space-y-2.5">
+          <div className="w-10 h-10 rounded-xl bg-[#E6F4EE] text-[#1F7A5A] flex items-center justify-center">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+          <div className="text-[11px] font-bold uppercase text-[#1F7A5A]">Giai đoạn 1 — 0đ/tháng (Hiện tại)</div>
+          <h4 className="font-bold text-[15px] text-[#1E1B18]">Chạy thử thực tế không tốn phí</h4>
+          <ul className="text-[12.5px] text-[#665E55] space-y-1.5 list-disc pl-4">
+            <li>React + Vite + Tailwind lưu trữ ngay trên máy (Local-First)</li>
+            <li>Thanh toán VietQR động miễn phí qua Napas247</li>
+            <li>In hóa đơn nhiệt K80 trực tiếp từ trình duyệt</li>
+            <li>Xuất file Excel (CSV tiếng Việt) &amp; Sao lưu JSON</li>
+          </ul>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5 space-y-2.5">
+          <div className="w-10 h-10 rounded-xl bg-[#EBF2FF] text-[#1E5AA8] flex items-center justify-center">
+            <Cloud className="w-5 h-5" />
+          </div>
+          <div className="text-[11px] font-bold uppercase text-[#1E5AA8]">Giai đoạn 2 — Cloud Free Tier (0đ)</div>
+          <h4 className="font-bold text-[15px] text-[#1E1B18]">Đồng bộ nhiều máy &amp; chủ xem từ xa</h4>
+          <ul className="text-[12.5px] text-[#665E55] space-y-1.5 list-disc pl-4">
+            <li>Đưa giao diện lên <strong>Cloudflare Pages / Vercel</strong> (miễn phí)</li>
+            <li>Nối dữ liệu vào <strong>Supabase PostgreSQL</strong> gói miễn phí (đã thiết kế sẵn lớp Repository)</li>
+            <li>Cài thành ứng dụng trên điện thoại/iPad qua <strong>PWA</strong></li>
+            <li>Phân quyền Thu ngân / Bếp / Chủ quán</li>
+          </ul>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5 space-y-2.5">
+          <div className="w-10 h-10 rounded-xl bg-[#FDEEE9] text-[#D95D39] flex items-center justify-center">
+            <Rocket className="w-5 h-5" />
+          </div>
+          <div className="text-[11px] font-bold uppercase text-[#D95D39]">Giai đoạn 3 — Thương mại hóa SaaS</div>
+          <h4 className="font-bold text-[15px] text-[#1E1B18]">Bán gói thuê bao cho chủ quán</h4>
+          <ul className="text-[12.5px] text-[#665E55] space-y-1.5 list-disc pl-4">
+            <li>Quản lý chuỗi nhiều chi nhánh &amp; kho tổng trung tâm</li>
+            <li>Tích hợp hóa đơn điện tử &amp; kế toán thuế</li>
+            <li>Gọi món tại bàn bằng QR (khách tự quét đặt món)</li>
+            <li>Cảnh báo doanh thu/thất thoát qua Zalo / Telegram Bot</li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 text-[12px] text-[#665E55] bg-white rounded-xl border border-[#E5E0D7] px-4 py-3">
+        <Layers className="w-4 h-4 text-[#D95D39] shrink-0" />
+        <span>
+          <strong>Ghi chú kỹ thuật:</strong> Toàn bộ dữ liệu được tách lớp qua file{' '}
+          <code className="px-1.5 py-0.5 rounded bg-[#F7F5F0] text-[11px]">src/storage/repository.ts</code> để khi anh Minh sẵn sàng thương mại hóa chỉ cần gắn Supabase là đồng bộ đám mây mà không phải viết lại giao diện.
+        </span>
+      </div>
+    </div>
+  );
+};

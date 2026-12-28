@@ -1,0 +1,519 @@
+import { useMemo, useState } from 'react';
+import { RefreshCw, Settings } from 'lucide-react';
+import {
+  AppTab,
+  BusinessModelId,
+  CartItem,
+  DeliveryChannel,
+  Ingredient,
+  MenuItem,
+  Order,
+  PaymentMethod,
+  StockMovement,
+  StoreSettings,
+  StoreState,
+} from './types/fnb';
+import { BUSINESS_MODEL_MAP } from './data/models';
+import {
+  calcMovingAverageCost,
+  calcOrderFinancials,
+  calcStocktakeVariance,
+} from './engine/calculations';
+import { repository, triggerDownload } from './storage/repository';
+import { generateId } from './utils/format';
+import { Sidebar } from './components/Layout/Sidebar';
+import { ModelOnboardingModal } from './components/Layout/ModelOnboardingModal';
+import { SettingsModal } from './components/Layout/SettingsModal';
+import { POSView } from './components/POS/POSView';
+import { InventoryView } from './components/Inventory/InventoryView';
+import { MenuView } from './components/Menu/MenuView';
+import { AnalyticsView } from './components/Analytics/AnalyticsView';
+import { PlaybookView } from './components/Playbook/PlaybookView';
+import { ReceiptPrintModal } from './components/POS/ReceiptPrintModal';
+
+export function App() {
+  const initialActiveModel = repository.getActiveModelId();
+  const [state, setState] = useState<StoreState>(() => {
+    const modelId: BusinessModelId = initialActiveModel ?? 'milk_tea';
+    return repository.loadModelState(modelId);
+  });
+  const [activeTab, setActiveTab] = useState<AppTab>('pos');
+  const [modelModalOpen, setModelModalOpen] = useState<boolean>(!initialActiveModel);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+
+  const model = BUSINESS_MODEL_MAP[state.modelId];
+
+  const updateState = (updater: (prev: StoreState) => StoreState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      repository.saveModelState(next);
+      return next;
+    });
+  };
+
+  const lowStockCount = useMemo(
+    () => state.ingredients.filter((i) => i.currentStock <= i.minStock).length,
+    [state.ingredients]
+  );
+
+  // Chuyển đổi mô hình kinh doanh (giữ nguyên dữ liệu từng mô hình đã lưu)
+  const handleSelectModel = (modelId: BusinessModelId, blank = false) => {
+    repository.setActiveModelId(modelId);
+    const nextState = blank
+      ? repository.resetModelToSeed(modelId, true)
+      : repository.loadModelState(modelId);
+    setState(nextState);
+    setModelModalOpen(false);
+    setActiveTab('pos');
+  };
+
+  // Lưu giỏ hàng vào bàn đang mở
+  const handleSaveTableCart = (
+    tableId: string,
+    cart: CartItem[],
+    pax: number,
+    channelId: string
+  ) => {
+    updateState((prev) => ({
+      ...prev,
+      tables: prev.tables.map((t) => {
+        if (t.id !== tableId) return t;
+        if (cart.length === 0) {
+          return { ...t, status: 'available', openedAt: undefined, pax: undefined, cart: [] };
+        }
+        return {
+          ...t,
+          status: 'occupied',
+          openedAt: t.openedAt || new Date().toISOString(),
+          pax,
+          channelId,
+          cart,
+        };
+      }),
+    }));
+  };
+
+  // Hoàn tất thanh toán đơn hàng + tự động trừ kho nguyên liệu theo BOM & Yield
+  const handleCompleteOrder = (payload: {
+    orderCode: string;
+    channel: DeliveryChannel;
+    tableId?: string;
+    tableName?: string;
+    pax: number;
+    items: CartItem[];
+    discountAmount: number;
+    paymentMethod: PaymentMethod;
+    cashReceived?: number;
+    changeAmount?: number;
+    note?: string;
+  }): Order => {
+    const ingMap = new Map(state.ingredients.map((i) => [i.id, i]));
+    const menuMap = new Map(state.menuItems.map((m) => [m.id, m]));
+    const fin = calcOrderFinancials(payload.items, payload.discountAmount, payload.channel, menuMap, ingMap);
+
+    const nowIso = new Date().toISOString();
+    const order: Order = {
+      id: generateId('ord'),
+      orderCode: payload.orderCode,
+      queueNumber: state.nextQueueNumber,
+      createdAt: nowIso,
+      modelId: state.modelId,
+      orderType: payload.channel.orderType,
+      channelId: payload.channel.id,
+      channelName: payload.channel.name,
+      tableId: payload.tableId,
+      tableName: payload.tableName,
+      pax: payload.pax,
+      items: payload.items,
+      subtotal: fin.subtotal,
+      discountAmount: fin.discountAmount,
+      finalTotal: fin.finalTotal,
+      commissionPercent: fin.commissionPercent,
+      commissionAmount: fin.commissionAmount,
+      totalCogs: fin.totalCogs,
+      grossProfit: fin.grossProfit,
+      netContribution: fin.netContribution,
+      paymentMethod: payload.paymentMethod,
+      cashReceived: payload.cashReceived,
+      changeAmount: payload.changeAmount,
+      note: payload.note,
+      status: 'completed',
+      deductions: fin.deductions,
+    };
+
+    const deductMap = new Map(fin.deductions.map((d) => [d.ingredientId, d]));
+    const newMovements: StockMovement[] = fin.deductions.map((d) => ({
+      id: generateId('mv'),
+      createdAt: nowIso,
+      ingredientId: d.ingredientId,
+      ingredientName: ingMap.get(d.ingredientId)?.name || d.ingredientId,
+      type: 'sale_deduct',
+      qtyChange: -d.rawQty,
+      unitCost: d.unitCost,
+      totalValue: -d.totalCost,
+      referenceCode: order.orderCode,
+      note: `Xuất bán đơn ${order.orderCode} (${order.channelName})`,
+    }));
+
+    updateState((prev) => ({
+      ...prev,
+      orders: [order, ...prev.orders],
+      ingredients: prev.ingredients.map((ing) => {
+        const d = deductMap.get(ing.id);
+        if (!d) return ing;
+        return {
+          ...ing,
+          currentStock: Math.max(0, Math.round((ing.currentStock - d.rawQty) * 100) / 100),
+        };
+      }),
+      tables: payload.tableId
+        ? prev.tables.map((t) =>
+            t.id === payload.tableId
+              ? { ...t, status: 'available', openedAt: undefined, pax: undefined, cart: [] }
+              : t
+          )
+        : prev.tables,
+      stockMovements: [...newMovements, ...prev.stockMovements].slice(0, 200),
+      nextQueueNumber: prev.nextQueueNumber + 1,
+    }));
+
+    return order;
+  };
+
+  // Hủy hóa đơn và hoàn nguyên liệu về kho
+  const handleVoidOrder = (orderId: string) => {
+    const target = state.orders.find((o) => o.id === orderId);
+    if (!target || target.status === 'voided') return;
+    const nowIso = new Date().toISOString();
+    const ingMap = new Map(state.ingredients.map((i) => [i.id, i]));
+    const returnMap = new Map(target.deductions.map((d) => [d.ingredientId, d]));
+
+    const returnMovements: StockMovement[] = target.deductions.map((d) => ({
+      id: generateId('mv'),
+      createdAt: nowIso,
+      ingredientId: d.ingredientId,
+      ingredientName: ingMap.get(d.ingredientId)?.name || d.ingredientId,
+      type: 'void_return',
+      qtyChange: d.rawQty,
+      unitCost: d.unitCost,
+      totalValue: d.totalCost,
+      referenceCode: target.orderCode,
+      note: `Hoàn kho do hủy đơn ${target.orderCode}`,
+    }));
+
+    updateState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => (o.id === orderId ? { ...o, status: 'voided' } : o)),
+      ingredients: prev.ingredients.map((ing) => {
+        const d = returnMap.get(ing.id);
+        if (!d) return ing;
+        return {
+          ...ing,
+          currentStock: Math.round((ing.currentStock + d.rawQty) * 100) / 100,
+        };
+      }),
+      stockMovements: [...returnMovements, ...prev.stockMovements].slice(0, 200),
+    }));
+  };
+
+  // Nhập kho mới & tính lại giá vốn bình quân gia quyền di động (MAC)
+  const handleStockIn = (payload: {
+    ingredientId: string;
+    purchaseQty: number;
+    purchasePricePerUnit: number;
+    expiryDate?: string;
+    note?: string;
+  }) => {
+    updateState((prev) => {
+      const target = prev.ingredients.find((i) => i.id === payload.ingredientId);
+      if (!target) return prev;
+      const addedUsageQty = payload.purchaseQty * target.conversionRate;
+      const addedUnitCost = payload.purchasePricePerUnit / target.conversionRate;
+      const newMac = calcMovingAverageCost(
+        target.currentStock,
+        target.unitCost,
+        addedUsageQty,
+        addedUnitCost
+      );
+      const totalValue = Math.round(payload.purchaseQty * payload.purchasePricePerUnit);
+
+      const movement: StockMovement = {
+        id: generateId('mv'),
+        createdAt: new Date().toISOString(),
+        ingredientId: target.id,
+        ingredientName: target.name,
+        type: 'stock_in',
+        qtyChange: addedUsageQty,
+        unitCost: addedUnitCost,
+        totalValue,
+        note:
+          payload.note ||
+          `Nhập ${payload.purchaseQty} ${target.purchaseUnit} × ${payload.purchasePricePerUnit.toLocaleString('vi-VN')}đ`,
+      };
+
+      return {
+        ...prev,
+        ingredients: prev.ingredients.map((ing) =>
+          ing.id === target.id
+            ? {
+                ...ing,
+                currentStock: Math.round((ing.currentStock + addedUsageQty) * 100) / 100,
+                unitCost: newMac,
+                expiryDate: payload.expiryDate || ing.expiryDate,
+              }
+            : ing
+        ),
+        stockMovements: [movement, ...prev.stockMovements].slice(0, 200),
+      };
+    });
+  };
+
+  // Ghi nhận hủy / hao hụt phát sinh
+  const handleRecordSpoilage = (ingredientId: string, qtyInUsage: number, note: string) => {
+    updateState((prev) => {
+      const target = prev.ingredients.find((i) => i.id === ingredientId);
+      if (!target) return prev;
+      const actualDeduct = Math.min(target.currentStock, Math.max(0, qtyInUsage));
+      const movement: StockMovement = {
+        id: generateId('mv'),
+        createdAt: new Date().toISOString(),
+        ingredientId: target.id,
+        ingredientName: target.name,
+        type: 'spoilage',
+        qtyChange: -actualDeduct,
+        unitCost: target.unitCost,
+        totalValue: -Math.round(actualDeduct * target.unitCost),
+        note,
+      };
+      return {
+        ...prev,
+        ingredients: prev.ingredients.map((ing) =>
+          ing.id === target.id
+            ? { ...ing, currentStock: Math.max(0, Math.round((ing.currentStock - actualDeduct) * 100) / 100) }
+            : ing
+        ),
+        stockMovements: [movement, ...prev.stockMovements].slice(0, 200),
+      };
+    });
+  };
+
+  const handleSaveIngredient = (ingredient: Ingredient) => {
+    updateState((prev) => {
+      const exists = prev.ingredients.some((i) => i.id === ingredient.id);
+      return {
+        ...prev,
+        ingredients: exists
+          ? prev.ingredients.map((i) => (i.id === ingredient.id ? ingredient : i))
+          : [...prev.ingredients, ingredient],
+      };
+    });
+  };
+
+  // Chốt kiểm kê thực tế & cân bằng lại tồn kho
+  const handleCommitStocktake = (actualCounts: Record<string, number>, note: string) => {
+    const result = calcStocktakeVariance(state.ingredients, actualCounts);
+    const nowIso = new Date().toISOString();
+    const record = {
+      id: generateId('st'),
+      createdAt: nowIso,
+      note: note.trim() || 'Kiểm kê cuối ca',
+      items: result.items,
+      totalVarianceValue: result.totalVarianceValue,
+    };
+
+    const adjustMovements: StockMovement[] = result.items
+      .filter((r) => Math.abs(r.varianceQty) > 0.01)
+      .map((r) => ({
+        id: generateId('mv'),
+        createdAt: nowIso,
+        ingredientId: r.ingredientId,
+        ingredientName: r.ingredientName,
+        type: 'stocktake_adjust',
+        qtyChange: r.varianceQty,
+        unitCost: r.unitCost,
+        totalValue: r.varianceValue,
+        note: `Điều chỉnh KK: ${record.note}`,
+      }));
+
+    updateState((prev) => ({
+      ...prev,
+      ingredients: prev.ingredients.map((ing) => {
+        const val = actualCounts[ing.id];
+        if (val === undefined || !Number.isFinite(val)) return ing;
+        return { ...ing, currentStock: Math.max(0, Math.round(val * 100) / 100) };
+      }),
+      stocktakes: [record, ...prev.stocktakes].slice(0, 30),
+      stockMovements: [...adjustMovements, ...prev.stockMovements].slice(0, 200),
+    }));
+  };
+
+  const handleSaveMenuItem = (item: MenuItem) => {
+    updateState((prev) => {
+      const exists = prev.menuItems.some((m) => m.id === item.id);
+      return {
+        ...prev,
+        menuItems: exists
+          ? prev.menuItems.map((m) => (m.id === item.id ? item : m))
+          : [...prev.menuItems, item],
+      };
+    });
+  };
+
+  const handleToggleMenuActive = (itemId: string) => {
+    updateState((prev) => ({
+      ...prev,
+      menuItems: prev.menuItems.map((m) => (m.id === itemId ? { ...m, active: !m.active } : m)),
+    }));
+  };
+
+  const handleSaveSettings = (settings: StoreSettings) => {
+    updateState((prev) => ({ ...prev, settings }));
+  };
+
+  const handleExportJson = () => {
+    const json = repository.exportBackupJson(state);
+    triggerDownload(`fnb-app-backup-${state.modelId}.json`, json, 'application/json');
+  };
+
+  const handleImportJson = (jsonText: string) => {
+    const restored = repository.importBackupJson(jsonText);
+    setState(restored);
+  };
+
+  const handleResetDemo = (blank: boolean) => {
+    const next = repository.resetModelToSeed(state.modelId, blank);
+    setState(next);
+  };
+
+  const tabTitles: Record<AppTab, string> = {
+    pos: 'Bán hàng tại quầy (POS)',
+    inventory: 'Quản lý kho & Nhập hàng',
+    menu: 'Thực đơn & Giá vốn (BOM)',
+    analytics: 'Báo cáo doanh thu & Lãi lỗ',
+    playbook: 'Cẩm nang F&B & Kiến trúc 0đ',
+  };
+
+  return (
+    <div className="min-h-screen flex bg-[#F7F5F0] text-[#1E1B18]">
+      <Sidebar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        model={model}
+        storeName={state.settings.storeName}
+        lowStockCount={lowStockCount}
+        onOpenModelSwitcher={() => setModelModalOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      <main className="flex-1 flex flex-col min-w-0 pb-20 md:pb-6">
+        {/* Top contextual bar */}
+        <header className="sticky top-0 z-30 bg-[#F7F5F0]/90 backdrop-blur-md border-b border-[#E5E0D7] px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-extrabold text-[17px] sm:text-[19px] tracking-tight text-[#1E1B18] truncate">
+              {tabTitles[activeTab]}
+            </h1>
+            <div className="text-[11.5px] text-[#665E55] truncate flex items-center gap-1.5">
+              <span>{model.emoji}</span>
+              <span className="font-semibold text-[#1E1B18]">{state.settings.storeName}</span>
+              <span className="hidden sm:inline">•</span>
+              <span className="hidden sm:inline truncate">{model.costingBadge}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setModelModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] hover:border-[#D95D39] text-[12px] font-bold text-[#1E1B18] transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#D95D39]" />
+              <span className="hidden sm:inline">Đổi mô hình</span>
+              <span className="sm:hidden">{model.shortName}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="md:hidden p-2 rounded-xl bg-white border border-[#E5E0D7] text-[#1E1B18]"
+              aria-label="Cài đặt"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* Nội dung chính */}
+        <div className="flex-1 p-4 sm:p-5 max-w-[1600px] w-full mx-auto">
+          {activeTab === 'pos' && (
+            <POSView
+              state={state}
+              model={model}
+              onSaveTableCart={handleSaveTableCart}
+              onCompleteOrder={handleCompleteOrder}
+              onShowReceipt={setReceiptOrder}
+            />
+          )}
+          {activeTab === 'inventory' && (
+            <InventoryView
+              state={state}
+              model={model}
+              onStockIn={handleStockIn}
+              onRecordSpoilage={handleRecordSpoilage}
+              onSaveIngredient={handleSaveIngredient}
+              onCommitStocktake={handleCommitStocktake}
+            />
+          )}
+          {activeTab === 'menu' && (
+            <MenuView
+              state={state}
+              model={model}
+              onSaveMenuItem={handleSaveMenuItem}
+              onToggleMenuActive={handleToggleMenuActive}
+            />
+          )}
+          {activeTab === 'analytics' && (
+            <AnalyticsView
+              state={state}
+              model={model}
+              onReprintOrder={setReceiptOrder}
+              onVoidOrder={handleVoidOrder}
+            />
+          )}
+          {activeTab === 'playbook' && (
+            <PlaybookView
+              activeModel={model}
+              onSwitchModel={(mId) => handleSelectModel(mId, false)}
+            />
+          )}
+        </div>
+      </main>
+
+      {/* Modals toàn cục */}
+      <ModelOnboardingModal
+        open={modelModalOpen}
+        currentModelId={state.modelId}
+        allowClose={true}
+        onSelectModel={handleSelectModel}
+        onClose={() => setModelModalOpen(false)}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        settings={state.settings}
+        onSave={handleSaveSettings}
+        onExportJson={handleExportJson}
+        onImportJson={handleImportJson}
+        onResetDemo={handleResetDemo}
+        onClose={() => setSettingsOpen(false)}
+      />
+
+      <ReceiptPrintModal
+        order={receiptOrder}
+        settings={state.settings}
+        onClose={() => setReceiptOrder(null)}
+      />
+    </div>
+  );
+}
+
+export default App;

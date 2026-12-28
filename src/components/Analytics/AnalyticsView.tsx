@@ -1,0 +1,419 @@
+import React, { useMemo, useState } from 'react';
+import { Download, Eye, Search, TrendingUp } from 'lucide-react';
+import { BusinessModelMeta, Order, StoreState } from '../../types/fnb';
+import { calcMenuEngineering, MenuQuadrant } from '../../engine/calculations';
+import {
+  formatCompactVnd,
+  formatPercent,
+  formatTime,
+  formatVnd,
+  normalizeVietnamese,
+} from '../../utils/format';
+import { exportOrdersToCsv } from '../../storage/repository';
+import { OrderDetailModal } from './OrderDetailModal';
+
+interface AnalyticsViewProps {
+  state: StoreState;
+  model: BusinessModelMeta;
+  onReprintOrder: (order: Order) => void;
+  onVoidOrder: (orderId: string) => void;
+}
+
+const QUADRANT_META: Record<MenuQuadrant, { label: string; desc: string; cls: string }> = {
+  star: { label: 'Ngôi sao (Star)', desc: 'Bán chạy & lãi cao', cls: 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/25' },
+  plowhorse: { label: 'Cày cuốc (Plowhorse)', desc: 'Bán chạy nhưng lãi mỏng', cls: 'bg-[#FEF4DF] text-[#9A6008] border-[#D98A16]/25' },
+  puzzle: { label: 'Bí ẩn (Puzzle)', desc: 'Lãi cao nhưng ít bán', cls: 'bg-[#EBF2FF] text-[#1E5AA8] border-[#1E5AA8]/25' },
+  dog: { label: 'Cần tối ưu (Dog)', desc: 'Ít bán & lãi thấp', cls: 'bg-[#FDEAEA] text-[#C93B3B] border-[#C93B3B]/25' },
+};
+
+export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
+  state,
+  model,
+  onReprintOrder,
+  onVoidOrder,
+}) => {
+  const [orderSearch, setOrderSearch] = useState('');
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  const ingMap = useMemo(() => new Map(state.ingredients.map((i) => [i.id, i])), [state.ingredients]);
+
+  const completedOrders = useMemo(
+    () => state.orders.filter((o) => o.status === 'completed'),
+    [state.orders]
+  );
+
+  const kpi = useMemo(() => {
+    const revenue = completedOrders.reduce((s, o) => s + o.finalTotal, 0);
+    const totalCogs = completedOrders.reduce((s, o) => s + o.totalCogs, 0);
+    const commission = completedOrders.reduce((s, o) => s + o.commissionAmount, 0);
+    const grossProfit = revenue - totalCogs;
+    const netContribution = revenue - commission - totalCogs;
+    const estNetProfitAfterFixed = netContribution - state.settings.dailyFixedCost;
+    const pax = completedOrders.reduce((s, o) => s + o.pax, 0);
+    const foodCostPercent = revenue > 0 ? (totalCogs / revenue) * 100 : 0;
+    return {
+      revenue,
+      totalCogs,
+      commission,
+      grossProfit,
+      netContribution,
+      estNetProfitAfterFixed,
+      pax,
+      foodCostPercent,
+      orderCount: completedOrders.length,
+    };
+  }, [completedOrders, state.settings.dailyFixedCost]);
+
+  const channelBreakdown = useMemo(() => {
+    const map = new Map<string, { name: string; color: string; revenue: number; commission: number; net: number; orders: number }>();
+    for (const ch of state.channels) {
+      map.set(ch.id, { name: ch.name, color: ch.color, revenue: 0, commission: 0, net: 0, orders: 0 });
+    }
+    for (const o of completedOrders) {
+      const existing = map.get(o.channelId) ?? {
+        name: o.channelName,
+        color: '#D95D39',
+        revenue: 0,
+        commission: 0,
+        net: 0,
+        orders: 0,
+      };
+      existing.revenue += o.finalTotal;
+      existing.commission += o.commissionAmount;
+      existing.net += o.netContribution;
+      existing.orders += 1;
+      map.set(o.channelId, existing);
+    }
+    return Array.from(map.values()).filter((c) => c.orders > 0);
+  }, [completedOrders, state.channels]);
+
+  const matrix = useMemo(
+    () => calcMenuEngineering(state.orders, state.menuItems, ingMap),
+    [state.orders, state.menuItems, ingMap]
+  );
+
+  const topItems = useMemo(() => matrix.slice(0, 6), [matrix]);
+  const maxRevenue = useMemo(
+    () => Math.max(...topItems.map((i) => i.revenue), 1),
+    [topItems]
+  );
+
+  const filteredOrders = useMemo(() => {
+    const q = normalizeVietnamese(orderSearch);
+    if (!q) return state.orders;
+    return state.orders.filter(
+      (o) =>
+        normalizeVietnamese(o.orderCode).includes(q) ||
+        normalizeVietnamese(o.channelName).includes(q) ||
+        normalizeVietnamese(o.tableName || '').includes(q)
+    );
+  }, [state.orders, orderSearch]);
+
+  const fcHealthy = kpi.foodCostPercent <= model.benchmarkMax;
+  const fcMeterPos = Math.min(100, Math.max(0, (kpi.foodCostPercent / 60) * 100));
+  const benchMinPos = (model.benchmarkMin / 60) * 100;
+  const benchMaxPos = (model.benchmarkMax / 60) * 100;
+
+  return (
+    <div className="space-y-4">
+      {/* 5 thẻ KPI chính */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
+          <div className="text-[11.5px] font-semibold text-[#665E55]">Doanh thu thuần</div>
+          <div className="text-xl font-extrabold text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.revenue)}</div>
+          <div className="text-[11px] text-[#8C8276] mt-0.5 tabular-nums">
+            {kpi.orderCount} đơn • {kpi.pax} khách
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
+          <div className="text-[11.5px] font-semibold text-[#665E55]">Giá vốn thực tế (COGS)</div>
+          <div className="text-xl font-extrabold text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.totalCogs)}</div>
+          <div className={`text-[11px] font-bold mt-0.5 ${fcHealthy ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'}`}>
+            Food Cost: {formatPercent(kpi.foodCostPercent)}
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
+          <div className="text-[11.5px] font-semibold text-[#665E55]">Phí sàn giao hàng</div>
+          <div className="text-xl font-extrabold text-[#C93B3B] mt-1 tabular-nums">{formatVnd(kpi.commission)}</div>
+          <div className="text-[11px] text-[#8C8276] mt-0.5">
+            {kpi.revenue > 0 ? formatPercent((kpi.commission / kpi.revenue) * 100) : '0%'} doanh thu
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
+          <div className="text-[11.5px] font-semibold text-[#665E55]">Lãi đóng góp (sau sàn)</div>
+          <div className="text-xl font-extrabold text-[#1F7A5A] mt-1 tabular-nums">
+            {formatVnd(kpi.netContribution)}
+          </div>
+          <div className="text-[11px] text-[#8C8276] mt-0.5">
+            Biên lãi: {kpi.revenue > 0 ? formatPercent((kpi.netContribution / kpi.revenue) * 100) : '0%'}
+          </div>
+        </div>
+        <div className="col-span-2 lg:col-span-1 bg-[#1E1B18] text-white rounded-2xl p-4">
+          <div className="text-[11.5px] font-semibold text-[#C8C0B4]">Lãi ròng ước tính/ngày</div>
+          <div
+            className={`text-xl font-extrabold mt-1 tabular-nums ${
+              kpi.estNetProfitAfterFixed >= 0 ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
+            }`}
+          >
+            {formatVnd(kpi.estNetProfitAfterFixed)}
+          </div>
+          <div className="text-[10.5px] text-[#B8AFA2] mt-0.5">
+            Trừ ĐP cố định {formatCompactVnd(state.settings.dailyFixedCost)}/ngày
+          </div>
+        </div>
+      </div>
+
+      {/* Thước đo sức khỏe Food Cost % */}
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 className="font-bold text-[15px] text-[#1E1B18]">
+              Thước đo sức khỏe Food Cost — {model.shortName}
+            </h3>
+            <p className="text-[12px] text-[#665E55]">
+              Vùng xanh là ngưỡng chuẩn ngành F&amp;B ({model.benchmarkMin}%–{model.benchmarkMax}%).
+            </p>
+          </div>
+          <span
+            className={`px-3 py-1 rounded-full text-[12px] font-bold ${
+              fcHealthy ? 'bg-[#E6F4EE] text-[#1F7A5A]' : 'bg-[#FDEAEA] text-[#C93B3B]'
+            }`}
+          >
+            Hiện tại: {formatPercent(kpi.foodCostPercent)}
+          </span>
+        </div>
+        <div className="relative h-5 rounded-full bg-[#EFECE6] overflow-hidden">
+          <div
+            className="absolute top-0 bottom-0 bg-[#1F7A5A]/25 border-x border-[#1F7A5A]"
+            style={{ left: `${benchMinPos}%`, width: `${Math.max(4, benchMaxPos - benchMinPos)}%` }}
+          />
+          <div
+            className={`absolute top-0 bottom-0 w-1.5 rounded-full ${fcHealthy ? 'bg-[#1F7A5A]' : 'bg-[#C93B3B]'}`}
+            style={{ left: `calc(${fcMeterPos}% - 3px)` }}
+          />
+        </div>
+        <div className="flex justify-between text-[10.5px] text-[#8C8276] mt-1.5 tabular-nums">
+          <span>0%</span>
+          <span>15%</span>
+          <span className="font-bold text-[#1F7A5A]">
+            Chuẩn: {model.benchmarkMin}%–{model.benchmarkMax}%
+          </span>
+          <span>45%</span>
+          <span>60%+</span>
+        </div>
+      </div>
+
+      {/* Biểu đồ Doanh thu theo món & Theo kênh bán */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E5E0D7] p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-bold text-[15px] text-[#1E1B18] flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[#D95D39]" /> Top món mang lại doanh thu &amp; lợi nhuận
+            </h3>
+            <div className="flex items-center gap-3 text-[11px] text-[#665E55]">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#D95D39]" /> Doanh thu
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#1F7A5A]" /> Lãi gộp
+              </span>
+            </div>
+          </div>
+          <div className="space-y-3">
+            {topItems.map((item) => (
+              <div key={item.menuItemId} className="space-y-1">
+                <div className="flex items-center justify-between text-[12.5px]">
+                  <span className="font-semibold text-[#1E1B18] truncate pr-2">
+                    {item.name} <span className="text-[#8C8276] font-normal">({item.qtySold} phần)</span>
+                  </span>
+                  <span className="font-bold tabular-nums shrink-0">
+                    {formatCompactVnd(item.revenue)} /{' '}
+                    <span className="text-[#1F7A5A]">{formatCompactVnd(item.totalProfit)}</span>
+                  </span>
+                </div>
+                <div className="h-3 rounded-full bg-[#F2EFE9] overflow-hidden relative">
+                  <div
+                    className="h-full bg-[#D95D39]/85 rounded-full"
+                    style={{ width: `${(item.revenue / maxRevenue) * 100}%` }}
+                  />
+                  <div
+                    className="absolute left-0 top-0 bottom-0 bg-[#1F7A5A] rounded-full"
+                    style={{ width: `${(Math.max(0, item.totalProfit) / maxRevenue) * 100}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E5E0D7] p-5">
+          <h3 className="font-bold text-[15px] text-[#1E1B18] mb-4">Hiệu quả từng kênh bán hàng</h3>
+          {channelBreakdown.length === 0 ? (
+            <div className="text-[13px] text-[#8C8276] py-8 text-center">Chưa có đơn hoàn thành.</div>
+          ) : (
+            <div className="space-y-3">
+              {channelBreakdown.map((ch) => {
+                const share = kpi.revenue > 0 ? (ch.revenue / kpi.revenue) * 100 : 0;
+                return (
+                  <div key={ch.name} className="p-3 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[13px] flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: ch.color }} />
+                        {ch.name}
+                      </span>
+                      <span className="text-[11.5px] font-semibold text-[#665E55]">
+                        {ch.orders} đơn ({formatPercent(share, 0)})
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-[11.5px] pt-1">
+                      <div>
+                        <div className="text-[#8C8276]">Doanh thu</div>
+                        <div className="font-bold tabular-nums">{formatCompactVnd(ch.revenue)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[#8C8276]">Phí sàn</div>
+                        <div className="font-bold text-[#C93B3B] tabular-nums">{formatCompactVnd(ch.commission)}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[#8C8276]">Lãi đóng góp</div>
+                        <div className="font-bold text-[#1F7A5A] tabular-nums">{formatCompactVnd(ch.net)}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Ma trận Thực đơn (Menu Engineering) */}
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5 space-y-4">
+        <div>
+          <h3 className="font-bold text-[15.5px] text-[#1E1B18]">
+            Ma trận Thực đơn (Menu Engineering) — Biết ngay món nào nên đẩy, món nào nên bỏ
+          </h3>
+          <p className="text-[12px] text-[#665E55] mt-0.5">
+            Phân loại tự động dựa trên độ phổ biến (số lượng bán) và lãi gộp trên mỗi phần.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {(['star', 'plowhorse', 'puzzle', 'dog'] as MenuQuadrant[]).map((q) => {
+            const qItems = matrix.filter((m) => m.quadrant === q);
+            const meta = QUADRANT_META[q];
+            return (
+              <div key={q} className={`rounded-2xl border p-3.5 ${meta.cls}`}>
+                <div className="font-extrabold text-[13.5px]">{meta.label}</div>
+                <div className="text-[11px] opacity-80 mb-2.5">{meta.desc}</div>
+                <div className="space-y-1.5">
+                  {qItems.length === 0 ? (
+                    <div className="text-[11.5px] opacity-70 italic">Không có món</div>
+                  ) : (
+                    qItems.map((it) => (
+                      <div key={it.menuItemId} className="bg-white/80 rounded-xl px-2.5 py-1.5 text-[#1E1B18] text-[12px]">
+                        <div className="font-bold truncate">{it.name}</div>
+                        <div className="text-[10.5px] text-[#665E55] tabular-nums">
+                          {it.qtySold} phần • Lãi {formatVnd(it.unitContribution)}/phần
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Danh sách hóa đơn */}
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
+        <div className="p-4 border-b border-[#EFECE6] flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-bold text-[15px] text-[#1E1B18]">Danh sách hóa đơn ({state.orders.length})</h3>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#8C8276] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                placeholder="Tìm mã đơn, bàn, kênh..."
+                className="pl-9 pr-3 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] text-[12.5px]"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => exportOrdersToCsv(state.orders, state.modelId)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E6F4EE] text-[#1F7A5A] text-[12px] font-bold hover:bg-[#d4ecdf]"
+            >
+              <Download className="w-4 h-4" /> Xuất Excel
+            </button>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
+              <tr>
+                <th className="py-3 px-4">Mã đơn</th>
+                <th className="py-3 px-3">Giờ</th>
+                <th className="py-3 px-3">Kênh / Bàn</th>
+                <th className="py-3 px-3 text-right">Thực thu</th>
+                <th className="py-3 px-3 text-right">Giá vốn</th>
+                <th className="py-3 px-3 text-right">Lãi đóng góp</th>
+                <th className="py-3 px-3 text-center">Trạng thái</th>
+                <th className="py-3 px-4 text-right">Xem</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F2EFE9]">
+              {filteredOrders.map((o) => (
+                <tr key={o.id} className={o.status === 'voided' ? 'opacity-55 bg-[#FAF8F5]' : 'hover:bg-[#FAF8F5]'}>
+                  <td className="py-3 px-4 font-bold font-mono-num text-[#1E1B18]">{o.orderCode}</td>
+                  <td className="py-3 px-3 text-[12px] text-[#665E55]">{formatTime(o.createdAt)}</td>
+                  <td className="py-3 px-3 text-[12.5px]">
+                    <span className="font-semibold">{o.channelName}</span>
+                    {o.tableName && <span className="text-[#8C8276]"> • {o.tableName}</span>}
+                  </td>
+                  <td className="py-3 px-3 text-right font-bold tabular-nums">{formatVnd(o.finalTotal)}</td>
+                  <td className="py-3 px-3 text-right tabular-nums text-[#665E55]">{formatVnd(o.totalCogs)}</td>
+                  <td className="py-3 px-3 text-right font-bold text-[#1F7A5A] tabular-nums">
+                    {formatVnd(o.netContribution)}
+                  </td>
+                  <td className="py-3 px-3 text-center">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        o.status === 'completed'
+                          ? 'bg-[#E6F4EE] text-[#1F7A5A]'
+                          : 'bg-[#FDEAEA] text-[#C93B3B]'
+                      }`}
+                    >
+                      {o.status === 'completed' ? 'Hoàn thành' : 'Đã hủy'}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrder(o)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFECE6] hover:bg-[#e3ddd2] text-[11.5px] font-bold"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> Chi tiết
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <OrderDetailModal
+        order={selectedOrder}
+        onReprint={(ord) => {
+          setSelectedOrder(null);
+          onReprintOrder(ord);
+        }}
+        onVoidOrder={onVoidOrder}
+        onClose={() => setSelectedOrder(null)}
+      />
+    </div>
+  );
+};
