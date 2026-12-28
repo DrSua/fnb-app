@@ -147,28 +147,28 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className={`grid grid-cols-2 ${isMobileLayout ? 'gap-2.5' : 'lg:grid-cols-5 gap-3'}`}>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
           <div className="text-[11.5px] font-semibold text-[#665E55]">Doanh thu thuần</div>
-          <div className="text-xl font-extrabold text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.revenue)}</div>
+          <div className="text-xl font-black text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.revenue)}</div>
           <div className="text-[11px] text-[#8C8276] mt-0.5 tabular-nums">
             {kpi.orderCount} đơn • {kpi.pax} khách
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
           <div className="text-[11.5px] font-semibold text-[#665E55]">Giá vốn thực tế (COGS)</div>
-          <div className="text-xl font-extrabold text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.totalCogs)}</div>
+          <div className="text-xl font-black text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.totalCogs)}</div>
           <div className={`text-[11px] font-bold mt-0.5 ${fcHealthy ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'}`}>
             Food Cost: {formatPercent(kpi.foodCostPercent)}
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
           <div className="text-[11.5px] font-semibold text-[#665E55]">Phí sàn giao hàng</div>
-          <div className="text-xl font-extrabold text-[#C93B3B] mt-1 tabular-nums">{formatVnd(kpi.commission)}</div>
+          <div className="text-xl font-black text-[#C93B3B] mt-1 tabular-nums">{formatVnd(kpi.commission)}</div>
           <div className="text-[11px] text-[#8C8276] mt-0.5">
             {kpi.revenue > 0 ? formatPercent((kpi.commission / kpi.revenue) * 100) : '0%'} doanh thu
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
           <div className="text-[11.5px] font-semibold text-[#665E55]">Lãi đóng góp (sau sàn)</div>
-          <div className="text-xl font-extrabold text-[#1F7A5A] mt-1 tabular-nums">
+          <div className="text-xl font-black text-[#1F7A5A] mt-1 tabular-nums">
             {formatVnd(kpi.netContribution)}
           </div>
           <div className="text-[11px] text-[#8C8276] mt-0.5">
@@ -178,7 +178,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         <div className="col-span-2 lg:col-span-1 bg-[#1E1B18] text-white rounded-2xl p-4">
           <div className="text-[11.5px] font-semibold text-[#C8C0B4]">Lãi ròng ước tính/ngày</div>
           <div
-            className={`text-xl font-extrabold mt-1 tabular-nums ${
+            className={`text-xl font-black mt-1 tabular-nums ${
               kpi.estNetProfitAfterFixed >= 0 ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
             }`}
           >
@@ -194,7 +194,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h3 className="font-bold text-[15px] text-[#1E1B18]">
+            <h3 className="font-extrabold text-[15px] text-[#1E1B18]">
               Thước đo sức khỏe Food Cost — {model.shortName}
             </h3>
             <p className="text-[12px] text-[#665E55]">
@@ -234,7 +234,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E5E0D7] p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-[15px] text-[#1E1B18] flex items-center gap-2">
+            <h3 className="font-extrabold text-[15px] text-[#1E1B18] flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-[#D95D39]" /> Top món mang lại doanh thu &amp; lợi nhuận
             </h3>
             <div className="flex items-center gap-3 text-[11px] text-[#665E55]">
@@ -274,7 +274,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
 
         <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E5E0D7] p-5">
-          <h3 className="font-bold text-[15px] text-[#1E1B18] mb-4">Hiệu quả từng kênh bán hàng</h3>
+          <h3 className="font-extrabold text-[15px] text-[#1E1B18] mb-4">Hiệu quả từng kênh bán hàng</h3>
           {channelBreakdown.length === 0 ? (
             <div className="text-[13px] text-[#8C8276] py-8 text-center">Chưa có đơn hoàn thành.</div>
           ) : (
@@ -317,7 +317,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {/* Ma trận Thực đơn (Menu Engineering) */}
       <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5 space-y-4">
         <div>
-          <h3 className="font-bold text-[15.5px] text-[#1E1B18]">
+          <h3 className="font-extrabold text-[15.5px] text-[#1E1B18]">
             Ma trận Thực đơn (Menu Engineering) — Biết ngay món nào nên đẩy, món nào nên bỏ
           </h3>
           <p className="text-[12px] text-[#665E55] mt-0.5">
@@ -356,7 +356,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {/* Danh sách hóa đơn */}
       <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
         <div className="p-4 border-b border-[#EFECE6] flex flex-wrap items-center justify-between gap-3">
-          <h3 className="font-bold text-[15px] text-[#1E1B18]">Danh sách hóa đơn ({state.orders.length})</h3>
+          <h3 className="font-extrabold text-[15px] text-[#1E1B18]">Danh sách hóa đơn ({state.orders.length})</h3>
           <div className="flex items-center gap-2">
             <div className="relative">
               <Search className="w-4 h-4 text-[#8C8276] absolute left-3 top-1/2 -translate-y-1/2" />

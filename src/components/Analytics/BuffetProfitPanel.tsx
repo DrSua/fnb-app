@@ -145,7 +145,7 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/30 text-[#FFB49A] text-[11px] font-bold mb-1">
             <Sparkles className="w-3.5 h-3.5" /> Tính lợi nhuận Buffet Tự Chọn — Chính xác &amp; Siêu nhanh
           </div>
-          <h3 className="font-extrabold text-lg">
+          <h3 className="font-black text-lg">
             {costingMode === 'tray_issue'
               ? 'Phương pháp: Quét xuất bịch tủ đông ra quầy = Tính chi phí ngày'
               : 'Phương pháp: Chốt cân cuối ca theo rổ hạng vé'}
@@ -229,7 +229,7 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
         <div className={`grid grid-cols-2 ${isMobileLayout ? 'gap-2.5' : 'lg:grid-cols-4 gap-3'}`}>
           <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] p-3">
             <div className="text-[11px] font-semibold text-[#665E55]">Khách / Quy đổi</div>
-            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-extrabold text-[#1E1B18] tabular-nums mt-0.5`}>
+            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-black text-[#1E1B18] tabular-nums mt-0.5`}>
               {profit.totalPax} <span className="text-[11.5px] font-semibold text-[#665E55]">({profit.totalEquivalentPax} eq)</span>
             </div>
           </div>
@@ -237,7 +237,7 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
             <div className="text-[11px] font-semibold text-[#665E55]">
               {costingMode === 'tray_issue' ? 'Vốn xuất quầy / eq' : 'Vốn thực / eq'}
             </div>
-            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-extrabold text-[#D95D39] tabular-nums mt-0.5`}>
+            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-black text-[#D95D39] tabular-nums mt-0.5`}>
               {formatVnd(profit.actualCostPerPax)}
             </div>
             {costingMode === 'tray_issue' && (
@@ -248,14 +248,14 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
           </div>
           <div className="rounded-xl bg-[#E6F4EE] border border-[#1F7A5A]/25 p-3">
             <div className="text-[11px] font-semibold text-[#1F7A5A]">Lãi gộp vé / eq</div>
-            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-extrabold text-[#1F7A5A] tabular-nums mt-0.5`}>
+            <div className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-black text-[#1F7A5A] tabular-nums mt-0.5`}>
               {formatVnd(profit.grossProfitPerPax)}
             </div>
           </div>
           <div className="rounded-xl bg-[#1E1B18] text-white p-3">
             <div className="text-[11px] font-semibold text-[#C8C0B4]">Lãi ròng (sau CP cố định)</div>
             <div
-              className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-extrabold tabular-nums mt-0.5 ${
+              className={`${isMobileLayout ? 'text-[16px]' : 'text-xl'} font-black tabular-nums mt-0.5 ${
                 profit.netProfitAfterFixed >= 0 ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
               }`}
             >

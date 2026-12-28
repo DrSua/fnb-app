@@ -65,7 +65,7 @@ export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({
               className="w-9 h-9 rounded-xl ring-1 ring-[#D4AF37]/45 shadow-sm shrink-0 object-cover"
             />
             <div>
-              <h3 className="font-bold text-[16px] leading-tight">Mở <span className="text-[#F3CF6B]">FnB</span> App trên điện thoại</h3>
+              <h3 className="font-black text-[16px] leading-tight">Mở <span className="text-[#F3CF6B]">FnB</span> App trên điện thoại</h3>
               <p className="text-[11px] text-[#C8C0B4]">Quét mã QR để test &amp; cài thành App thật (PWA)</p>
             </div>
           </div>

@@ -41,7 +41,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
     <div className="space-y-3.5">
       <div className="bg-white rounded-2xl border border-[#E5E0D7] p-3.5 flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h2 className="font-bold text-[15.5px] text-[#1E1B18]">Thực đơn &amp; Định mức giá vốn</h2>
+          <h2 className="font-black text-[15.5px] text-[#1E1B18]">Thực đơn &amp; Định mức giá vốn</h2>
           <p className="text-[11.5px] text-[#665E55] mt-0.5">
             Food Cost chuẩn <strong>{model.shortName}</strong>:{' '}
             <span className="font-bold text-[#1F7A5A]">

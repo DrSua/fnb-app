@@ -61,7 +61,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden">
         <div className="px-6 py-4 bg-[#1E1B18] text-white flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-lg">Thanh toán đơn {previewOrderCode}</h3>
+            <h3 className="font-black text-lg">Thanh toán đơn {previewOrderCode}</h3>
             <p className="text-[12px] text-[#C8C0B4]">
               {tableName ? `${tableName} • ` : ''}
               {channel.name}
@@ -84,7 +84,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </div>
               )}
             </div>
-            <div className="text-3xl font-extrabold text-[#D95D39] tabular-nums">
+            <div className="text-3xl font-black text-[#D95D39] tabular-nums">
               {formatVnd(financials.finalTotal)}
             </div>
           </div>

@@ -172,7 +172,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <div className={`${isMobileLayout ? 'text-[10.5px]' : 'text-[12px]'} font-semibold text-[#665E55]`}>
             {isMobileLayout ? 'Giá trị tồn' : 'Tổng giá trị tồn kho (theo MAC)'}
           </div>
-          <div className={`${isMobileLayout ? 'text-[14px]' : 'text-2xl'} font-extrabold text-[#1E1B18] mt-1 tabular-nums truncate`}>
+          <div className={`${isMobileLayout ? 'text-[14px]' : 'text-2xl'} font-black text-[#1E1B18] mt-1 tabular-nums truncate`}>
             {formatVnd(totalInventoryValue)}
           </div>
           {!isMobileLayout && (
@@ -183,7 +183,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <div className={`${isMobileLayout ? 'text-[10.5px]' : 'text-[12px]'} font-semibold text-[#665E55]`}>
             {isMobileLayout ? 'Sắp hết' : 'Sắp hết / dưới mức tối thiểu'}
           </div>
-          <div className={`${isMobileLayout ? 'text-[16px]' : 'text-2xl'} font-extrabold mt-1 tabular-nums ${lowStockItems.length > 0 ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'}`}>
+          <div className={`${isMobileLayout ? 'text-[16px]' : 'text-2xl'} font-black mt-1 tabular-nums ${lowStockItems.length > 0 ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'}`}>
             {lowStockItems.length} món
           </div>
           {!isMobileLayout && (
@@ -196,7 +196,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           <div className={`${isMobileLayout ? 'text-[10.5px]' : 'text-[12px]'} font-semibold text-[#665E55]`}>
             {isMobileLayout ? 'Cận hạn' : 'Cận hạn dùng ≤ 3 ngày (FIFO)'}
           </div>
-          <div className={`${isMobileLayout ? 'text-[16px]' : 'text-2xl'} font-extrabold mt-1 tabular-nums ${expiringSoonItems.length > 0 ? 'text-[#C87F0E]' : 'text-[#1F7A5A]'}`}>
+          <div className={`${isMobileLayout ? 'text-[16px]' : 'text-2xl'} font-black mt-1 tabular-nums ${expiringSoonItems.length > 0 ? 'text-[#C87F0E]' : 'text-[#1F7A5A]'}`}>
             {expiringSoonItems.length} lô
           </div>
           {!isMobileLayout && (
@@ -445,7 +445,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
           <div className="p-4 border-b border-[#EFECE6] flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-[15px] text-[#1E1B18]">Các phiếu nhập hàng gần đây (MAC)</h3>
+              <h3 className="font-extrabold text-[15px] text-[#1E1B18]">Các phiếu nhập hàng gần đây (MAC)</h3>
               <p className="text-[12px] text-[#665E55]">
                 Mỗi lần nhập, giá vốn bình quân được tính lại tự động để báo cáo lãi/lỗ không bị sai lệch khi giá thị trường biến động.
               </p>
@@ -491,7 +491,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
           <div className="p-4 border-b border-[#EFECE6] bg-[#FAF8F5] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold text-[15px] text-[#1E1B18]">
+              <h3 className="font-extrabold text-[15px] text-[#1E1B18]">
                 {isTrayIssueMode
                   ? 'Kiểm tồn kho nguyên bịch (Tủ mát / Tủ đông)'
                   : isBuffet

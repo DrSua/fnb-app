@@ -52,7 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="w-10 h-10 rounded-xl shadow-lg shadow-[#D4AF37]/25 ring-1 ring-[#D4AF37]/45 shrink-0 object-cover"
           />
           <div className="min-w-0">
-            <div className="font-extrabold text-[17px] tracking-tight leading-tight text-white">
+            <div className="font-black text-[17px] tracking-tight leading-tight text-white">
               <span className="text-[#F3CF6B]">FnB</span> App
             </div>
             <div className="text-[11px] text-[#B8AFA2] truncate">{storeName}</div>
@@ -91,10 +91,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-all ${
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all ${
                   isActive
-                    ? 'bg-[#D95D39] text-white shadow-md shadow-[#D95D39]/25'
-                    : 'text-[#D6CFC3] hover:bg-white/8 hover:text-white'
+                    ? 'bg-[#D95D39] text-white font-black shadow-md shadow-[#D95D39]/25'
+                    : 'text-[#D6CFC3] font-bold hover:bg-white/8 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
@@ -150,8 +150,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             key={item.id}
             type="button"
             onClick={() => onSelectTab(item.id)}
-            className={`relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold transition-all ${
-              isActive ? 'text-white' : 'text-[#A8A095]'
+            className={`relative flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[10px] transition-all ${
+              isActive ? 'text-white font-black' : 'text-[#A8A095] font-bold'
             }`}
           >
             <span

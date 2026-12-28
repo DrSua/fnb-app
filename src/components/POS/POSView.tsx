@@ -611,8 +611,8 @@ export const POSView: React.FC<POSViewProps> = ({
         )}
 
         <div className="flex items-center justify-between pt-1.5 border-t border-[#E5E0D7]">
-          <span className="font-bold text-[14px] text-[#1E1B18]">Tổng thanh toán</span>
-          <span className="font-extrabold text-xl text-[#D95D39] tabular-nums">
+          <span className="font-extrabold text-[14px] text-[#1E1B18]">Tổng thanh toán</span>
+          <span className="font-black text-xl text-[#D95D39] tabular-nums">
             {formatVnd(financials.finalTotal)}
           </span>
         </div>
@@ -637,7 +637,7 @@ export const POSView: React.FC<POSViewProps> = ({
               onCloseSheet?.();
               openCheckout();
             }}
-            className="flex-1 py-3 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] disabled:bg-[#C8C0B4] disabled:cursor-not-allowed text-white font-bold text-[14px] transition-colors shadow-lg shadow-[#D95D39]/20"
+            className="flex-1 py-3 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] disabled:bg-[#C8C0B4] disabled:cursor-not-allowed text-white font-extrabold text-[14px] transition-colors shadow-lg shadow-[#D95D39]/20"
           >
             Thanh toán — {formatVnd(financials.finalTotal)}
           </button>

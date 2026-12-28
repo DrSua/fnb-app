@@ -171,7 +171,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
               {isConnected ? <Cloud className="w-5 h-5" /> : <CloudOff className="w-5 h-5" />}
             </div>
             <div>
-              <h3 className="font-bold text-[15.5px] leading-tight">Đồng bộ Cloud Supabase (0đ)</h3>
+              <h3 className="font-black text-[15.5px] leading-tight">Đồng bộ Cloud Supabase (0đ)</h3>
               <p className="text-[11px] text-[#C8C0B4]">
                 Dùng chung dữ liệu thời gian thực &amp; nhận đơn QR từ 4G/5G
               </p>

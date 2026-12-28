@@ -51,12 +51,12 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/25 text-[#FFB49A] text-[11px] font-bold">
             Phương pháp đang áp dụng: {activeModel.emoji} {activeModel.shortName}
           </div>
-          <h2 className="text-xl font-extrabold">{activeModel.costingBadge}</h2>
+          <h2 className="text-xl font-black">{activeModel.costingBadge}</h2>
           <p className="text-[13px] text-[#C8C0B4] leading-relaxed">{activeModel.costingSummary}</p>
         </div>
         <div className="bg-white/10 rounded-2xl p-4 border border-white/10 shrink-0 text-center min-w-[170px]">
           <div className="text-[11px] text-[#C8C0B4]">Ngưỡng Food Cost chuẩn</div>
-          <div className="text-2xl font-extrabold text-[#6EE7B7] tabular-nums mt-0.5">
+          <div className="text-2xl font-black text-[#6EE7B7] tabular-nums mt-0.5">
             {activeModel.benchmarkMin}%–{activeModel.benchmarkMax}%
           </div>
           <div className="text-[10.5px] text-[#B8AFA2] mt-1">Tối ưu cho vận hành VN</div>
@@ -66,7 +66,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
       {/* Điểm thất thoát & lời khuyên chuyên gia cho mô hình đang chọn */}
       <div className={`grid grid-cols-1 ${isMobileLayout ? '' : 'md:grid-cols-2'} gap-3.5`}>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5">
-          <h3 className="font-bold text-[15px] text-[#C93B3B] mb-2.5">
+          <h3 className="font-extrabold text-[15px] text-[#C93B3B] mb-2.5">
             3 điểm dễ thất thoát nhất của {activeModel.shortName}
           </h3>
           <ul className="space-y-2 text-[13px] text-[#1E1B18]">
@@ -81,7 +81,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
           </ul>
         </div>
         <div className="bg-[#E6F4EE] rounded-2xl border border-[#1F7A5A]/25 p-5">
-          <h3 className="font-bold text-[15px] text-[#1F7A5A] mb-2.5">Lời khuyên chuyên gia F&amp;B</h3>
+          <h3 className="font-extrabold text-[15px] text-[#1F7A5A] mb-2.5">Lời khuyên chuyên gia F&amp;B</h3>
           <p className="text-[13.5px] text-[#1E1B18] leading-relaxed">{activeModel.expertAdvice}</p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {activeModel.recommendedFeatures.map((f) => (
@@ -101,7 +101,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
         <div className="flex items-center gap-2">
           <Calculator className="w-5 h-5 text-[#D95D39]" />
           <div>
-            <h3 className="font-bold text-[16px] text-[#1E1B18]">
+            <h3 className="font-extrabold text-[16px] text-[#1E1B18]">
               Máy tính Điểm hòa vốn &amp; Dự phóng lợi nhuận (Trước khi mở quán / thương mại hóa)
             </h3>
             <p className="text-[12px] text-[#665E55]">
@@ -238,7 +238,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
                 <div className="bg-[#1E1B18] text-white rounded-xl p-3.5 flex items-center justify-between">
                   <div>
                     <div className="text-[11px] text-[#C8C0B4]">Mốc đơn tối thiểu để hòa vốn</div>
-                    <div className="text-2xl font-extrabold text-[#FFB49A] tabular-nums">
+                    <div className="text-2xl font-black text-[#FFB49A] tabular-nums">
                       {result.breakEvenOrdersDaily} đơn/ngày
                     </div>
                   </div>
@@ -259,7 +259,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
                   <div className="text-[11.5px] font-semibold">
                     Với {expectedOrdersDaily} đơn/ngày (Doanh thu {formatCompactVnd(projectedMonthlyRevenue)}/tháng):
                   </div>
-                  <div className="text-xl font-extrabold tabular-nums mt-0.5">
+                  <div className="text-xl font-black tabular-nums mt-0.5">
                     {projectedMonthlyProfit >= 0 ? 'Lãi ròng ' : 'Đang lỗ '}
                     {formatCompactVnd(Math.abs(projectedMonthlyProfit))}/tháng
                   </div>
@@ -277,7 +277,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
       {/* Bảng so sánh 10 mô hình F&B */}
       <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
         <div className="p-4 border-b border-[#EFECE6]">
-          <h3 className="font-bold text-[15.5px] text-[#1E1B18]">
+          <h3 className="font-extrabold text-[15.5px] text-[#1E1B18]">
             So sánh 10 mô hình F&amp;B &amp; phương pháp tính Nhập – Bán chính xác nhất
           </h3>
           <p className="text-[12px] text-[#665E55] mt-0.5">
@@ -335,7 +335,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
 
       {/* So sánh 2 phương pháp tính lãi Buffet Tự Chọn */}
       <div className="bg-white rounded-2xl border-2 border-[#D95D39]/25 p-4 space-y-3">
-        <h3 className="font-bold text-[15px] text-[#1E1B18]">
+        <h3 className="font-extrabold text-[15px] text-[#1E1B18]">
           2 phương pháp tính lợi nhuận Buffet Tự Chọn (Nhanh — Chuẩn — Ít nhân sự)
         </h3>
         <div className={`grid grid-cols-1 ${isMobileLayout ? '' : 'md:grid-cols-2'} gap-3 text-[12.5px]`}>

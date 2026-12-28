@@ -971,7 +971,7 @@ function PosApplication() {
           )}
           <div className="min-w-0">
             <h1
-              className={`font-extrabold ${
+              className={`font-black ${
                 isMobileLayout ? 'text-[16px]' : 'text-[17px] sm:text-[19px]'
               } tracking-tight text-[#1E1B18] truncate`}
             >

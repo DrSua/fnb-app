@@ -75,7 +75,7 @@ export const PwaInstallPopup: React.FC<PwaInstallPopupProps> = ({
           className="w-12 h-12 rounded-2xl shadow-md shadow-[#D4AF37]/25 shrink-0 ring-1 ring-[#D4AF37]/50 object-cover"
         />
         <div className="flex-1 min-w-0">
-          <div className="font-extrabold text-[15.5px] text-[#1E1B18] leading-tight">
+          <div className="font-black text-[15.5px] text-[#1E1B18] leading-tight">
             Cài đặt <span className="text-[#9E7318]">FnB</span> App
           </div>
           <div className="text-[11.5px] text-[#665E55] mt-0.5">

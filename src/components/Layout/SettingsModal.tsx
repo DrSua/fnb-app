@@ -62,7 +62,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto">
         <div className="px-6 py-4 bg-[#1E1B18] text-white flex items-center justify-between">
           <div>
-            <h2 className="font-bold text-lg">Cài đặt cửa hàng &amp; Sao lưu</h2>
+            <h2 className="font-black text-lg">Cài đặt cửa hàng &amp; Sao lưu</h2>
             <p className="text-[12px] text-[#B8AFA2]">Thông tin in hóa đơn K80, tài khoản nhận VietQR &amp; dữ liệu</p>
           </div>
           <button onClick={onClose} className="p-2 rounded-xl hover:bg-white/10">

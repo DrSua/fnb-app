@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* Font Google Sans toàn app với thang độ đậm rõ ràng (nội dung -> tiêu đề -> mục lớn) */
+@theme {
+  --font-sans: 'Google Sans Flex', 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Google Sans Flex', 'Google Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 750;
+  --font-weight-extrabold: 850;
+  --font-weight-black: 900;
+}
+
 /* Bảng màu ấm áp, hiện đại dành cho vận hành F&B */
 :root {
   --bg-canvas: #F7F5F0;
@@ -21,13 +31,43 @@
 
 @layer base {
   html,
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-sans);
+  }
+
+  html,
   body {
     background-color: var(--bg-canvas);
     color: var(--ink);
-    font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     overscroll-behavior-y: contain;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1 {
+    font-weight: 900;
+    letter-spacing: -0.025em;
+  }
+
+  h2 {
+    font-weight: 850;
+    letter-spacing: -0.02em;
+  }
+
+  h3,
+  h4 {
+    font-weight: 750;
+    letter-spacing: -0.01em;
+  }
+
+  th,
+  strong,
+  b {
+    font-weight: 750;
   }
 
   button {
@@ -57,7 +97,7 @@
 }
 
 .font-mono-num {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 

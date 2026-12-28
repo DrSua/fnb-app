@@ -274,7 +274,7 @@ export const CustomerQrOrderView: React.FC<CustomerQrOrderViewProps> = ({
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#FFB49A]">
               {store.settings.storeName}
             </div>
-            <h1 className="text-lg font-extrabold flex items-center gap-2 mt-0.5">
+            <h1 className="text-lg font-black flex items-center gap-2 mt-0.5">
               <UtensilsCrossed className="w-4 h-4 text-[#D95D39]" />
               {tableName} — Gọi món QR
             </h1>

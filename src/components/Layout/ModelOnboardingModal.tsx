@@ -42,7 +42,7 @@ export const ModelOnboardingModal: React.FC<ModelOnboardingModalProps> = ({
                 <Sparkles className="w-3 h-3" />
                 Chọn mô hình kinh doanh ({BUSINESS_MODELS.length} mô hình)
               </div>
-              <h2 className={`${isMobileLayout ? 'text-[16px]' : 'text-xl sm:text-2xl'} font-extrabold tracking-tight leading-snug`}>
+              <h2 className={`${isMobileLayout ? 'text-[16px]' : 'text-xl sm:text-2xl'} font-black tracking-tight leading-snug`}>
                 <span className="text-[#F3CF6B]">FnB</span> App tự tối ưu giao diện &amp; giá vốn theo mô hình
               </h2>
               {!isMobileLayout && (
@@ -99,7 +99,7 @@ export const ModelOnboardingModal: React.FC<ModelOnboardingModalProps> = ({
                   ) : null}
                 </div>
 
-                <h3 className="font-bold text-[15px] text-[#1E1B18] leading-snug">{m.shortName}</h3>
+                <h3 className="font-extrabold text-[15px] text-[#1E1B18] leading-snug">{m.shortName}</h3>
                 <p className="text-[11.5px] text-[#665E55] mt-1 leading-relaxed line-clamp-2 flex-1">
                   {m.tagline}
                 </p>
