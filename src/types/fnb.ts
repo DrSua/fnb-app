@@ -15,6 +15,16 @@ export type BusinessModelId =
 // Phương pháp tính chi phí Buffet: xuất bịch nguyên từ tủ đông ra quầy (quán nhỏ) vs chốt cân cuối ca
 export type BuffetCostingMode = 'tray_issue' | 'periodic_weigh';
 
+// Mẫu đóng gói sẵn dịch vụ Combo Buffet để gắn vào bất kỳ mô hình nào
+export type BuffetPresetId = 'skewer_69_79' | 'topping_snack_49_69' | 'hotpot_199_289' | 'custom';
+
+export interface BuffetServiceConfig {
+  enabled: boolean;
+  name: string;
+  costingMode: BuffetCostingMode;
+  presetId?: BuffetPresetId;
+}
+
 export type CostingMethod = 'MAC' | 'FIFO' | 'PERIODIC_PAX' | 'BATCH_BOM';
 
 export type OrderType = 'dine_in' | 'takeaway' | 'delivery';
@@ -323,7 +333,8 @@ export interface StoreState {
   stockMovements: StockMovement[];
   stocktakes: StocktakeRecord[];
   nextQueueNumber: number;
-  // Cấu hình & dữ liệu chốt ca riêng cho Buffet Tự Chọn bán theo vé
+  // Cấu hình & dữ liệu gói dịch vụ Combo Buffet (bật được ở MỌI mô hình kinh doanh)
+  buffetService?: BuffetServiceConfig;
   buffetCostingMode?: BuffetCostingMode;
   buffetTiers?: BuffetTierConfig[];
   buffetClosingCounts?: Record<string, number>;

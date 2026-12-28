@@ -11,6 +11,7 @@ import {
   QrCode,
   Search,
   ShoppingCart,
+  Sparkles,
   Trash2,
   Users,
   Utensils,
@@ -33,6 +34,7 @@ import {
   calcItemCostBreakdown,
   calcOrderFinancials,
   isBuffetModel,
+  isBuffetServiceActive,
   isDishUnlockedForTier,
 } from '../../engine/calculations';
 import {
@@ -77,6 +79,7 @@ interface POSViewProps {
   onAcceptQrRequest: (request: QrOrderRequest) => void;
   onRejectQrRequest: (requestId: string) => void;
   onOpenTrayOut: () => void;
+  onOpenBuffetConfig: () => void;
   onShowReceipt: (order: Order) => void;
 }
 
@@ -90,10 +93,12 @@ export const POSView: React.FC<POSViewProps> = ({
   onAcceptQrRequest,
   onRejectQrRequest,
   onOpenTrayOut,
+  onOpenBuffetConfig,
   onShowReceipt,
 }) => {
   const hasTables = state.tables.length > 0;
-  const isBuffet = isBuffetModel(model.id);
+  const isPureBuffetModel = isBuffetModel(model.id);
+  const isBuffet = isBuffetServiceActive(state);
   const buffetTiers = state.buffetTiers ?? [];
 
   const [subMode, setSubMode] = useState<'tables' | 'menu'>(hasTables ? 'tables' : 'menu');
@@ -195,10 +200,13 @@ export const POSView: React.FC<POSViewProps> = ({
     [cart, discountAmount, activeChannel, menuMap, ingredientsMap]
   );
 
-  // Với Buffet tự chọn bán theo vé, giữ giá vốn tạm tính theo ngân sách hạng vé (trẻ em 50%)
+  // Hỗ trợ tính giá vốn kết hợp: món thường theo công thức BOM + vé Buffet theo ngân sách tạm tính hạng vé
   const financials = useMemo(() => {
-    if (!isBuffet) return rawFinancials;
-    const estCogs = cart.reduce((s, c) => s + c.unitCogs * c.quantity, 0);
+    const buffetTicketCogs = cart
+      .filter((c) => c.isBuffetPackage)
+      .reduce((s, c) => s + c.unitCogs * c.quantity, 0);
+    if (buffetTicketCogs === 0) return rawFinancials;
+    const estCogs = rawFinancials.totalCogs + buffetTicketCogs;
     const grossProfit = rawFinancials.finalTotal - estCogs;
     const netContribution = rawFinancials.finalTotal - rawFinancials.commissionAmount - estCogs;
     return {
@@ -210,7 +218,7 @@ export const POSView: React.FC<POSViewProps> = ({
       netMarginPercent:
         rawFinancials.finalTotal > 0 ? (netContribution / rawFinancials.finalTotal) * 100 : 0,
     };
-  }, [isBuffet, rawFinancials, cart]);
+  }, [rawFinancials, cart]);
 
   const selectTable = (tbl: TableEntity) => {
     setSelectedTableId(tbl.id);
@@ -462,7 +470,7 @@ export const POSView: React.FC<POSViewProps> = ({
         </div>
       </div>
 
-      {hasTables && !isBuffet && (
+      {hasTables && (!isBuffet || (!isPureBuffetModel && !cart.some((c) => c.isBuffetPackage))) && (
         <div className="px-4 py-2.5 bg-[#F7F5F0] border-b border-[#E5E0D7] flex items-center justify-between shrink-0">
           <span className="text-[12px] font-semibold text-[#1E1B18] inline-flex items-center gap-1.5">
             <Users className="w-4 h-4 text-[#D95D39]" /> Số khách (Pax)
@@ -717,7 +725,19 @@ export const POSView: React.FC<POSViewProps> = ({
           </div>
 
           <div className={isMobileLayout ? 'flex items-center gap-1.5 shrink-0' : 'flex flex-wrap items-center gap-2'}>
-            {/* Nút quét xuất bịch tủ đông ra quầy nhanh (chỉ hiện cho Buffet Tự Chọn) */}
+            {/* Nút Combo Buffet (bật/tắt & tùy chỉnh ngay trên mọi mô hình) + Xuất quầy */}
+            <button
+              type="button"
+              onClick={onOpenBuffetConfig}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11.5px] font-bold transition-colors whitespace-nowrap ${
+                isBuffet
+                  ? 'bg-[#14110E] text-[#F3CF6B] border border-[#D4AF37]/50 hover:bg-[#2A2319]'
+                  : 'bg-[#FAF6EA] text-[#7D4D06] border border-[#D4AF37]/40 hover:bg-[#FCF5DE]'
+              }`}
+              title="Bật / cấu hình gói dịch vụ Combo Buffet"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Combo Buffet
+            </button>
             {isBuffet && (
               <button
                 type="button"

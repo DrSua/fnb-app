@@ -13,7 +13,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BusinessModelMeta, Ingredient, StoreState } from '../../types/fnb';
-import { calcEffectiveUnitCost, calcStocktakeVariance, isBuffetModel } from '../../engine/calculations';
+import {
+  calcEffectiveUnitCost,
+  calcStocktakeVariance,
+  getEffectiveBuffetCostingMode,
+  isBuffetServiceActive,
+} from '../../engine/calculations';
 import {
   daysUntil,
   formatDateShort,
@@ -61,7 +66,7 @@ const CATEGORY_LABELS: Record<Ingredient['category'], string> = {
 
 export const InventoryView: React.FC<InventoryViewProps> = ({
   state,
-  model,
+  model: _model,
   initialSubTab,
   isMobileLayout = false,
   onStockIn,
@@ -75,8 +80,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   React.useEffect(() => {
     if (initialSubTab) setTab(initialSubTab);
   }, [initialSubTab]);
-  const isBuffet = isBuffetModel(model.id);
-  const isTrayIssueMode = isBuffet && state.buffetCostingMode === 'tray_issue';
+  const isBuffet = isBuffetServiceActive(state);
+  const isTrayIssueMode = isBuffet && getEffectiveBuffetCostingMode(state) === 'tray_issue';
   const [filterCat, setFilterCat] = useState<string>('all');
   const [stockInOpen, setStockInOpen] = useState(false);
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
@@ -333,7 +338,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   return (
                     <tr key={ing.id} className="hover:bg-[#FAF8F5] transition-colors">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-[#1E1B18]">{ing.name}</div>
+                        <div className="font-bold text-[#1E1B18] flex flex-wrap items-center gap-1.5">
+                          <span>{ing.name}</span>
+                          {isBuffet && ing.buffetPool && ing.buffetPool !== 'addon_direct' && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-[#FCF5DE] border border-[#D4AF37]/40 text-[#9E7318] text-[9.5px] font-bold">
+                              {ing.buffetPool === 'pool_standard' ? 'Rổ 1' : ing.buffetPool === 'pool_premium' ? 'Rổ 2' : 'Rổ 3'}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-[#8C8276] flex flex-wrap items-center gap-1.5 mt-0.5">
                           <span className="font-mono-num">{ing.sku}</span>
                           {ing.barcode && (
@@ -561,7 +573,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   return (
                     <tr key={ing.id}>
                       <td className="py-3 px-4">
-                        <div className="font-bold text-[#1E1B18]">{ing.name}</div>
+                        <div className="font-bold text-[#1E1B18] flex flex-wrap items-center gap-1.5">
+                          <span>{ing.name}</span>
+                          {isBuffet && ing.buffetPool && ing.buffetPool !== 'addon_direct' && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-[#FCF5DE] border border-[#D4AF37]/40 text-[#9E7318] text-[9.5px] font-bold">
+                              {ing.buffetPool === 'pool_standard' ? 'Rổ 1' : ing.buffetPool === 'pool_premium' ? 'Rổ 2' : 'Rổ 3'}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-[#8C8276]">
                           {formatNumber(ing.unitCost, 1)}đ/{ing.usageUnit}
                         </div>

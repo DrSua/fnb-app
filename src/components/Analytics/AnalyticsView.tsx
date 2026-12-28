@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Eye, Search, TrendingUp } from 'lucide-react';
+import { Download, Eye, Search, Sparkles, TrendingUp } from 'lucide-react';
 import { BuffetCostingMode, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
-import { calcMenuEngineering, isBuffetModel, MenuQuadrant } from '../../engine/calculations';
+import { calcMenuEngineering, isBuffetServiceActive, MenuQuadrant } from '../../engine/calculations';
 import {
   formatCompactVnd,
   formatPercent,
@@ -26,6 +26,7 @@ interface AnalyticsViewProps {
   ) => void;
   onChangeBuffetCostingMode: (mode: BuffetCostingMode) => void;
   onOpenTrayOut: () => void;
+  onOpenBuffetConfig: () => void;
   onGoToStocktake: () => void;
 }
 
@@ -45,6 +46,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   onSaveBuffetClosing,
   onChangeBuffetCostingMode,
   onOpenTrayOut,
+  onOpenBuffetConfig,
   onGoToStocktake,
 }) => {
   const [orderSearch, setOrderSearch] = useState('');
@@ -131,16 +133,30 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Bảng tính lợi nhuận thực tế riêng cho Buffet Tự Chọn (hỗ trợ cả 69K–79K xuất bịch & 199K–399K chốt cân) */}
-      {isBuffetModel(model.id) && (
+      {/* Bảng tính lợi nhuận riêng cho Combo Buffet (hiện ở MỌI mô hình khi bật Combo Buffet) */}
+      {isBuffetServiceActive(state) ? (
         <BuffetProfitPanel
           state={state}
           isMobileLayout={isMobileLayout}
           onSaveClosing={onSaveBuffetClosing}
           onChangeCostingMode={onChangeBuffetCostingMode}
           onOpenTrayOut={onOpenTrayOut}
+          onOpenBuffetConfig={onOpenBuffetConfig}
           onGoToStocktake={onGoToStocktake}
         />
+      ) : (
+        <div className="rounded-2xl bg-[#FAF6EA] border border-[#D4AF37]/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[12px] text-[#4A433C]">
+            <strong className="text-[#14110E]">Có bán kèm Combo Buffet?</strong> Bật để xem bảng lãi/lỗ riêng theo từng hạng vé &amp; cách tính vốn xuất bịch tủ đông / chốt cân ca.
+          </div>
+          <button
+            type="button"
+            onClick={onOpenBuffetConfig}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14110E] hover:bg-[#2A2319] text-[#F3CF6B] text-[11.5px] font-extrabold shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Bật Combo Buffet
+          </button>
+        </div>
       )}
 
       {/* 5 thẻ KPI chính */}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Save, Sparkles, X } from 'lucide-react';
-import { CostingRule, Ingredient, IngredientCategory } from '../../types/fnb';
+import { BuffetCostPool, CostingRule, Ingredient, IngredientCategory } from '../../types/fnb';
 import { generateId } from '../../utils/format';
 import { generateInternalBarcode } from '../../utils/qrCode';
 
@@ -253,18 +253,39 @@ export const IngredientModal: React.FC<IngredientModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block text-[12px] font-semibold text-[#665E55] mb-1">Cách tính giá vốn</label>
-            <select
-              value={form.costingRule}
-              onChange={(e) => setForm({ ...form, costingRule: e.target.value as CostingRule })}
-              className="w-full px-3 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[13px]"
-            >
-              <option value="bom_exact">Trừ định lượng theo công thức (BOM + Yield)</option>
-              <option value="periodic_count">Kiểm kê định kỳ cuối ca (khuyên dùng cho Buffet)</option>
-              <option value="unit_direct">Trừ trực tiếp theo cái/lon/hộp (bánh, nước ngọt, bao bì)</option>
-              <option value="allocated_overhead">Phân bổ % gia vị/dầu chiên dùng chung</option>
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[12px] font-semibold text-[#665E55] mb-1">Cách tính giá vốn</label>
+              <select
+                value={form.costingRule}
+                onChange={(e) => setForm({ ...form, costingRule: e.target.value as CostingRule })}
+                className="w-full px-3 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[13px]"
+              >
+                <option value="bom_exact">Trừ định lượng theo công thức (BOM + Yield)</option>
+                <option value="periodic_count">Kiểm kê định kỳ cuối ca (khuyên dùng cho Buffet)</option>
+                <option value="unit_direct">Trừ trực tiếp theo cái/lon/hộp (bánh, nước ngọt, bao bì)</option>
+                <option value="allocated_overhead">Phân bổ % gia vị/dầu chiên dùng chung</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[12px] font-semibold text-[#665E55] mb-1">Rổ chi phí Combo Buffet (tùy chọn)</label>
+              <select
+                value={form.buffetPool || ''}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    buffetPool: (e.target.value || undefined) as BuffetCostPool | undefined,
+                  })
+                }
+                className="w-full px-3 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[13px]"
+              >
+                <option value="">Không thuộc Buffet (trừ kho BOM thường)</option>
+                <option value="pool_standard">Rổ 1 — Quầy chung (mọi hạng vé)</option>
+                <option value="pool_premium">Rổ 2 — Hạng nâng cấp (+Lẩu / Hải sản)</option>
+                <option value="pool_vip">Rổ 3 — Chỉ dành cho Vé VIP</option>
+                <option value="addon_direct">Bán lẻ ngoài vé Buffet</option>
+              </select>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-[#EFECE6]">

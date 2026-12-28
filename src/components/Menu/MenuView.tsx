@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Plus, Search } from 'lucide-react';
+import { Edit2, Plus, Search, Sparkles } from 'lucide-react';
 import { BusinessModelMeta, MenuItem, StoreState } from '../../types/fnb';
 import {
   calcItemCostBreakdown,
   calcRecommendedDeliveryPrice,
+  getEffectiveBuffetCostingMode,
+  isBuffetServiceActive,
 } from '../../engine/calculations';
 import { formatPercent, formatVnd, normalizeVietnamese } from '../../utils/format';
 import { RecipeEditorModal } from './RecipeEditorModal';
@@ -14,6 +16,7 @@ interface MenuViewProps {
   isMobileLayout?: boolean;
   onSaveMenuItem: (item: MenuItem) => void;
   onToggleMenuActive: (itemId: string) => void;
+  onOpenBuffetConfig: () => void;
 }
 
 export const MenuView: React.FC<MenuViewProps> = ({
@@ -22,10 +25,16 @@ export const MenuView: React.FC<MenuViewProps> = ({
   isMobileLayout = false,
   onSaveMenuItem,
   onToggleMenuActive,
+  onOpenBuffetConfig,
 }) => {
   const [search, setSearch] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  const isBuffetActive = isBuffetServiceActive(state);
+  const buffetCostingMode = getEffectiveBuffetCostingMode(state);
+  const buffetPoolIngCount = state.ingredients.filter(
+    (i) => i.buffetPool && i.buffetPool !== 'addon_direct'
+  ).length;
 
   const ingMap = useMemo(() => new Map(state.ingredients.map((i) => [i.id, i])), [state.ingredients]);
 
@@ -62,6 +71,13 @@ export const MenuView: React.FC<MenuViewProps> = ({
           </div>
           <button
             type="button"
+            onClick={onOpenBuffetConfig}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#14110E] hover:bg-[#2A2319] text-[#F3CF6B] border border-[#D4AF37]/50 text-[12px] font-extrabold shrink-0 transition-colors"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Combo Buffet
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setEditingItem(null);
               setEditorOpen(true);
@@ -72,6 +88,49 @@ export const MenuView: React.FC<MenuViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Thẻ đóng gói dịch vụ Combo Buffet (bật/tắt & chọn cách tính vốn riêng ngay trong mọi mô hình) */}
+      {isBuffetActive ? (
+        <div className="rounded-2xl bg-[#14110E] text-white border border-[#D4AF37]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#F3CF6B] text-[10.5px] font-bold">
+                <Sparkles className="w-3 h-3" /> Đang bật Combo Buffet
+              </span>
+              <span className="font-extrabold text-[13.5px] text-white truncate">
+                {state.buffetService?.name || 'Combo Buffet Tự Chọn'}
+              </span>
+            </div>
+            <div className="text-[11.5px] text-[#C8C0B4]">
+              {(state.buffetTiers ?? []).map((t) => `${t.shortName} (${formatVnd(t.adultPrice)})`).join(' • ')} •{' '}
+              <strong className="text-[#6EE7B7]">
+                {buffetCostingMode === 'tray_issue' ? 'Tính vốn: Xuất bịch tủ đông' : 'Tính vốn: Chốt cân cuối ca'}
+              </strong>{' '}
+              • {buffetPoolIngCount} NL trong rổ Buffet
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenBuffetConfig}
+            className="px-3 py-1.5 rounded-xl bg-[#D4AF37] hover:bg-[#E5C158] text-[#14110E] text-[12px] font-extrabold shrink-0 transition-colors"
+          >
+            Cấu hình gói
+          </button>
+        </div>
+      ) : (
+        <div className="rounded-2xl bg-[#FAF6EA] border border-[#D4AF37]/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[12px] text-[#4A433C]">
+            <strong className="text-[#14110E]">Quán có bán kèm Combo Buffet</strong> (VD: Viên chiên 69K–79K, Topping 49K)? Đóng gói thành sản phẩm dịch vụ riêng với cách tính giá vốn riêng!
+          </div>
+          <button
+            type="button"
+            onClick={onOpenBuffetConfig}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14110E] hover:bg-[#2A2319] text-[#F3CF6B] text-[11.5px] font-extrabold shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Bật Combo Buffet
+          </button>
+        </div>
+      )}
 
       {isMobileLayout ? (
         /* Giao diện thẻ (Card) gọn gàng chuẩn Mobile App */
@@ -135,7 +194,11 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   </div>
                 </div>
 
-                {item.price > 0 && (
+                {item.isBuffetPackage ? (
+                  <div className="text-[11px] font-bold text-[#9E7318] bg-[#FCF5DE] border border-[#D4AF37]/35 rounded-xl px-2.5 py-1.5">
+                    Combo Buffet • {buffetCostingMode === 'tray_issue' ? 'Tính vốn xuất bịch tủ đông' : 'Tính vốn chốt cân cuối ca'}
+                  </div>
+                ) : item.price > 0 ? (
                   <div>
                     <div className="flex justify-between text-[11px] font-bold mb-1">
                       <span className={textColor}>Food Cost: {formatPercent(fc)}</span>
@@ -148,7 +211,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       />
                     </div>
                   </div>
-                )}
+                ) : null}
 
                 <button
                   type="button"
@@ -218,7 +281,11 @@ export const MenuView: React.FC<MenuViewProps> = ({
                         )}
                       </td>
                       <td className="py-3 px-2.5">
-                        {item.price > 0 ? (
+                        {item.isBuffetPackage ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FCF5DE] border border-[#D4AF37]/35 text-[#9E7318] text-[10.5px] font-bold whitespace-nowrap">
+                            Combo Buffet • {buffetCostingMode === 'tray_issue' ? 'Xuất bịch' : 'Chốt cân ca'}
+                          </span>
+                        ) : item.price > 0 ? (
                           <div>
                             <div className="flex items-center justify-between gap-2 text-[11px] font-bold mb-1 whitespace-nowrap">
                               <span className={textColor}>{formatPercent(fc)}</span>

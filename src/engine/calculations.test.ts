@@ -13,7 +13,9 @@ import {
   calcRecommendedPrice,
   calcStocktakeVariance,
   findIngredientByCode,
+  getEffectiveBuffetCostingMode,
   isBuffetModel,
+  isBuffetServiceActive,
   isDishUnlockedForTier,
 } from './calculations';
 import { BuffetTierConfig, DeliveryChannel, Ingredient, MenuItem, Order, StockMovement } from '../types/fnb';
@@ -396,5 +398,88 @@ describe('F&B Calculation Engine', () => {
     expect(res.upgradeDeltas[0].extraCostPerAdultPax).toBe(8000);
     expect(res.upgradeDeltas[0].extraProfitPerAdultPax).toBe(2000);
     expect(res.upgradeDeltas[0].isProfitable).toBe(true);
+  });
+
+  it('nhận diện dịch vụ Combo Buffet bật/tắt trên mọi mô hình và tính đúng đơn kết hợp BOM + Buffet', () => {
+    const sampleTier: BuffetTierConfig = {
+      id: 'standard',
+      name: 'Vé Buffet 69K',
+      shortName: 'Vé 69K',
+      adultPrice: 69000,
+      childPrice: 39000,
+      targetCostPerAdult: 26000,
+      color: '#1F7A5A',
+      highlights: '',
+    };
+
+    expect(isBuffetServiceActive({ modelId: 'snacks', buffetTiers: undefined })).toBe(false);
+    expect(
+      isBuffetServiceActive({
+        modelId: 'snacks',
+        buffetService: { enabled: true, name: 'Buffet Viên Chiên', costingMode: 'tray_issue' },
+        buffetTiers: [sampleTier],
+      })
+    ).toBe(true);
+    expect(
+      getEffectiveBuffetCostingMode({
+        modelId: 'milk_tea',
+        buffetService: { enabled: true, name: 'Buffet Topping', costingMode: 'tray_issue' },
+      })
+    ).toBe('tray_issue');
+    expect(
+      getEffectiveBuffetCostingMode({
+        modelId: 'buffet',
+        buffetService: undefined,
+        buffetCostingMode: undefined,
+      })
+    ).toBe('periodic_weigh');
+
+    const res = calcBuffetShiftProfit({
+      orders: [
+        {
+          id: 'o_mix',
+          orderCode: 'HD-MIX',
+          createdAt: new Date().toISOString(),
+          modelId: 'milk_tea',
+          orderType: 'dine_in',
+          channelId: 'dine_in',
+          channelName: 'Tại quán',
+          pax: 2,
+          items: [
+            // 2 vé buffet (69K) + 1 ly trà sữa thường BOM (35K, vốn 12K)
+            { lineId: 't1', menuItemId: 'v69', name: 'Vé 69K', quantity: 2, unitPrice: 69000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 26000, isBuffetPackage: true, buffetTierId: 'standard' },
+            { lineId: 'a1', menuItemId: 'ts1', name: 'Trà sữa thường', quantity: 1, unitPrice: 35000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 12000 },
+          ],
+          subtotal: 173000,
+          discountAmount: 0,
+          finalTotal: 173000,
+          commissionPercent: 0,
+          commissionAmount: 0,
+          totalCogs: 64000,
+          grossProfit: 109000,
+          netContribution: 109000,
+          paymentMethod: 'cash',
+          status: 'completed',
+          deductions: [],
+        },
+      ],
+      ingredients: [
+        makeIngredient({ id: 'p_std', name: 'Bịch topping', usageUnit: 'bịch', unitCost: 50000, currentStock: 10, buffetPool: 'pool_standard' }),
+      ],
+      stockMovements: [
+        { id: 'mv1', createdAt: new Date().toISOString(), ingredientId: 'p_std', ingredientName: 'Bịch topping', type: 'tray_out', qtyChange: -1, unitCost: 50000, totalValue: -50000 },
+      ],
+      tiers: [sampleTier],
+      closingCounts: {},
+      dailyFixedCost: 0,
+      costingMode: 'tray_issue',
+    });
+
+    // Tách bạch doanh thu vé (138K) và món thường BOM (35K), không cộng trùng giá vốn
+    expect(res.totalTicketRevenue).toBe(138000);
+    expect(res.totalAddonRevenue).toBe(35000);
+    expect(res.poolStandardCost).toBe(50000);
+    expect(res.addonDirectCost).toBe(12000);
+    expect(res.totalActualCogs).toBe(62000);
   });
 });

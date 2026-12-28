@@ -15,6 +15,7 @@ import {
   OrderType,
   StockMovement,
   StocktakeItemResult,
+  StoreState,
   ToppingOption,
 } from '../types/fnb';
 
@@ -531,6 +532,31 @@ export const BUFFET_TIER_RANK: Record<BuffetTierId, number> = {
  */
 export function isBuffetModel(modelId: BusinessModelId): boolean {
   return modelId === 'buffet' || modelId === 'buffet_skewer';
+}
+
+/**
+ * Kiểm tra quán hiện tại có đang BẬT gói dịch vụ Combo Buffet hay không (áp dụng được cho mọi mô hình).
+ */
+export function isBuffetServiceActive(
+  state: Pick<StoreState, 'modelId' | 'buffetService' | 'buffetTiers'>
+): boolean {
+  if (state.buffetService !== undefined) {
+    return Boolean(state.buffetService.enabled) && (state.buffetTiers?.length ?? 0) > 0;
+  }
+  return isBuffetModel(state.modelId) && (state.buffetTiers?.length ?? 0) > 0;
+}
+
+/**
+ * Lấy phương pháp tính giá vốn riêng cho Combo Buffet của quán.
+ */
+export function getEffectiveBuffetCostingMode(
+  state: Pick<StoreState, 'modelId' | 'buffetService' | 'buffetCostingMode'>
+): BuffetCostingMode {
+  return (
+    state.buffetService?.costingMode ??
+    state.buffetCostingMode ??
+    (state.modelId === 'buffet' ? 'periodic_weigh' : 'tray_issue')
+  );
 }
 
 /**

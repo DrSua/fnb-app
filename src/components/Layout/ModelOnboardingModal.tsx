@@ -47,7 +47,7 @@ export const ModelOnboardingModal: React.FC<ModelOnboardingModalProps> = ({
               </h2>
               {!isMobileLayout && (
                 <p className="text-[13px] text-[#C8C0B4] mt-1">
-                  Mỗi mô hình được nạp sẵn công thức định lượng (BOM), đơn vị quy đổi, cảnh báo hao hụt và dữ liệu mẫu sát thực tế Việt Nam.
+                  Mỗi mô hình được nạp sẵn công thức định lượng (BOM), đơn vị quy đổi, cảnh báo hao hụt và có thể <strong>bật thêm Combo Buffet</strong> bất cứ lúc nào.
                 </p>
               )}
             </div>

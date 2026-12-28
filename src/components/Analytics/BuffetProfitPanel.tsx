@@ -4,12 +4,13 @@ import {
   ClipboardCheck,
   PackageMinus,
   Save,
+  Settings2,
   Sparkles,
   TrendingUp,
   Zap,
 } from 'lucide-react';
 import { BuffetCostingMode, BuffetCostPool, StoreState } from '../../types/fnb';
-import { calcBuffetShiftProfit } from '../../engine/calculations';
+import { calcBuffetShiftProfit, getEffectiveBuffetCostingMode } from '../../engine/calculations';
 import { formatNumber, formatPercent, formatVnd } from '../../utils/format';
 
 interface BuffetProfitPanelProps {
@@ -22,6 +23,7 @@ interface BuffetProfitPanelProps {
   ) => void;
   onChangeCostingMode: (mode: BuffetCostingMode) => void;
   onOpenTrayOut: () => void;
+  onOpenBuffetConfig: () => void;
   onGoToStocktake: () => void;
 }
 
@@ -52,11 +54,11 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
   onSaveClosing,
   onChangeCostingMode,
   onOpenTrayOut,
+  onOpenBuffetConfig,
   onGoToStocktake,
 }) => {
   const tiers = state.buffetTiers ?? [];
-  const costingMode: BuffetCostingMode =
-    state.buffetCostingMode ?? (state.modelId === 'buffet_skewer' ? 'tray_issue' : 'periodic_weigh');
+  const costingMode: BuffetCostingMode = getEffectiveBuffetCostingMode(state);
 
   const [closingDraft, setClosingDraft] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
@@ -142,8 +144,8 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
       {/* Header */}
       <div className="px-5 py-4 bg-[#1E1B18] text-white flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/30 text-[#FFB49A] text-[11px] font-bold mb-1">
-            <Sparkles className="w-3.5 h-3.5" /> Tính lợi nhuận Buffet Tự Chọn — Chính xác &amp; Siêu nhanh
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/25 text-[#F3CF6B] text-[11px] font-bold mb-1">
+            <Sparkles className="w-3.5 h-3.5" /> {state.buffetService?.name || 'Combo Buffet Tự Chọn'} — Tính lãi riêng
           </div>
           <h3 className="font-black text-lg">
             {costingMode === 'tray_issue'
@@ -158,6 +160,13 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onOpenBuffetConfig}
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#F3CF6B] text-[12px] font-bold"
+          >
+            <Settings2 className="w-4 h-4" /> Cấu hình gói
+          </button>
           {costingMode === 'tray_issue' ? (
             <>
               <button
@@ -263,6 +272,20 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Tách riêng doanh thu & lãi món thường (BOM) khi quán bán kết hợp */}
+        {profit.totalAddonRevenue > 0 && (
+          <div className="rounded-xl bg-[#FAF8F5] border border-[#E5E0D7] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+            <span className="font-bold text-[#1E1B18]">
+              Món lẻ / Đồ uống ngoài vé Buffet (trừ kho BOM):
+            </span>
+            <div className="flex flex-wrap items-center gap-3 tabular-nums">
+              <span>DT: <strong>{formatVnd(profit.totalAddonRevenue)}</strong></span>
+              <span>Vốn: <strong className="text-[#D95D39]">{formatVnd(profit.addonDirectCost)}</strong></span>
+              <span>Lãi gộp: <strong className="text-[#1F7A5A]">{formatVnd(profit.totalAddonRevenue - profit.addonDirectCost)}</strong></span>
+            </div>
+          </div>
+        )}
 
         {/* Bảng Lãi/Lỗ Riêng Từng Hạng Vé */}
         <div>

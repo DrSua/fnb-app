@@ -21,8 +21,9 @@ import {
   calcMovingAverageCost,
   calcOrderFinancials,
   calcStocktakeVariance,
-  isBuffetModel,
+  isBuffetServiceActive,
 } from './engine/calculations';
+import { applyBuffetComboConfig, BuffetComboSavePayload } from './data/buffetPresets';
 import {
   loadQrRequests,
   repository,
@@ -53,6 +54,7 @@ import { ReceiptPrintModal } from './components/POS/ReceiptPrintModal';
 import { CustomerQrOrderView } from './components/POS/CustomerQrOrderView';
 import { BatchStockInLine } from './components/Inventory/BarcodeStockInModal';
 import { BarcodeTrayOutModal } from './components/Inventory/BarcodeTrayOutModal';
+import { BuffetComboConfigModal } from './components/Menu/BuffetComboConfigModal';
 import { MobileConnectModal } from './components/Layout/MobileConnectModal';
 import { CloudSyncModal } from './components/Layout/CloudSyncModal';
 import { PwaInstallPopup } from './components/Layout/PwaInstallPopup';
@@ -148,6 +150,7 @@ function PosApplication() {
   const [activeTab, setActiveTab] = useState<AppTab>('pos');
   const [inventorySubTab, setInventorySubTab] = useState<'stock' | 'stock_in' | 'stocktake' | 'history' | undefined>(undefined);
   const [trayOutOpen, setTrayOutOpen] = useState<boolean>(false);
+  const [buffetConfigOpen, setBuffetConfigOpen] = useState<boolean>(false);
   const [modelModalOpen, setModelModalOpen] = useState<boolean>(!initialActiveModel);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
@@ -391,7 +394,7 @@ function PosApplication() {
       let nextCart = [...targetTable.cart, ...req.items];
       let nextTier = targetTable.buffetTier;
 
-      if (isBuffetModel(prev.modelId) && req.requestUpgradeTier) {
+      if (isBuffetServiceActive(prev) && req.requestUpgradeTier) {
         nextTier = req.requestUpgradeTier;
         const tierCfg = prev.buffetTiers?.find((t) => t.id === req.requestUpgradeTier);
         const adultItem = prev.menuItems.find(
@@ -484,10 +487,10 @@ function PosApplication() {
     const menuMap = new Map(state.menuItems.map((m) => [m.id, m]));
     const fin = calcOrderFinancials(payload.items, payload.discountAmount, payload.channel, menuMap, ingMap);
 
-    const isBuffet = isBuffetModel(state.modelId);
-    const totalCogs = isBuffet
-      ? payload.items.reduce((s, c) => s + c.unitCogs * c.quantity, 0)
-      : fin.totalCogs;
+    const buffetTicketCogs = payload.items
+      .filter((c) => c.isBuffetPackage)
+      .reduce((s, c) => s + c.unitCogs * c.quantity, 0);
+    const totalCogs = fin.totalCogs + buffetTicketCogs;
     const grossProfit = fin.finalTotal - totalCogs;
     const netContribution = fin.finalTotal - fin.commissionAmount - totalCogs;
 
@@ -755,7 +758,7 @@ function PosApplication() {
         if (val === undefined || !Number.isFinite(val)) return ing;
         return { ...ing, currentStock: Math.max(0, Math.round(val * 100) / 100) };
       }),
-      buffetClosingCounts: isBuffetModel(prev.modelId) ? { ...prev.buffetClosingCounts, ...actualCounts } : prev.buffetClosingCounts,
+      buffetClosingCounts: isBuffetServiceActive(prev) ? { ...prev.buffetClosingCounts, ...actualCounts } : prev.buffetClosingCounts,
       stocktakes: [record, ...prev.stocktakes].slice(0, 30),
       stockMovements: [...adjustMovements, ...prev.stockMovements].slice(0, 200),
     }));
@@ -829,7 +832,22 @@ function PosApplication() {
   };
 
   const handleChangeBuffetCostingMode = (mode: BuffetCostingMode) => {
-    updateState((prev) => ({ ...prev, buffetCostingMode: mode }));
+    updateState((prev) => ({
+      ...prev,
+      buffetCostingMode: mode,
+      buffetService: prev.buffetService ? { ...prev.buffetService, costingMode: mode } : prev.buffetService,
+    }));
+  };
+
+  const handleSaveBuffetCombo = (payload: BuffetComboSavePayload) => {
+    updateState((prev) => applyBuffetComboConfig(prev, payload));
+    if (payload.enabled) {
+      showGlobalToast(
+        `Đã bật ${payload.name} (${payload.costingMode === 'tray_issue' ? 'xuất bịch tủ đông' : 'chốt cân cuối ca'})!`
+      );
+    } else {
+      showGlobalToast('Đã tạm tắt gói Combo Buffet (giữ nguyên dữ liệu lịch sử).');
+    }
   };
 
   const handleGoToStocktake = () => {
@@ -1105,6 +1123,7 @@ function PosApplication() {
             onAcceptQrRequest={handleAcceptQrRequest}
             onRejectQrRequest={handleRejectQrRequest}
             onOpenTrayOut={() => setTrayOutOpen(true)}
+            onOpenBuffetConfig={() => setBuffetConfigOpen(true)}
             onShowReceipt={setReceiptOrder}
           />
         )}
@@ -1129,6 +1148,7 @@ function PosApplication() {
             isMobileLayout={isMobileLayout}
             onSaveMenuItem={handleSaveMenuItem}
             onToggleMenuActive={handleToggleMenuActive}
+            onOpenBuffetConfig={() => setBuffetConfigOpen(true)}
           />
         )}
         {activeTab === 'analytics' && (
@@ -1141,6 +1161,7 @@ function PosApplication() {
             onSaveBuffetClosing={handleSaveBuffetClosing}
             onChangeBuffetCostingMode={handleChangeBuffetCostingMode}
             onOpenTrayOut={() => setTrayOutOpen(true)}
+            onOpenBuffetConfig={() => setBuffetConfigOpen(true)}
             onGoToStocktake={handleGoToStocktake}
           />
         )}
@@ -1337,6 +1358,13 @@ function PosApplication() {
         ingredients={state.ingredients}
         onCommitTrayOut={handleCommitTrayOut}
         onClose={() => setTrayOutOpen(false)}
+      />
+
+      <BuffetComboConfigModal
+        open={buffetConfigOpen}
+        state={state}
+        onSave={handleSaveBuffetCombo}
+        onClose={() => setBuffetConfigOpen(false)}
       />
 
       {hasUpdate && dismissedUpdateId !== (latestBuildId || 'sw_waiting') && (

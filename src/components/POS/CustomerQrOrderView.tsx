@@ -22,7 +22,7 @@ import {
   StoreState,
   ToppingOption,
 } from '../../types/fnb';
-import { calcItemCostBreakdown, isBuffetModel, isDishUnlockedForTier } from '../../engine/calculations';
+import { calcItemCostBreakdown, isBuffetServiceActive, isDishUnlockedForTier } from '../../engine/calculations';
 import {
   addQrRequest,
   loadQrRequests,
@@ -122,7 +122,7 @@ export const CustomerQrOrderView: React.FC<CustomerQrOrderViewProps> = ({
     [store.tables, tableId]
   );
   const tableName = table?.name || (tableId === 'counter' ? 'Quầy tự phục vụ' : tableId.toUpperCase());
-  const isBuffet = isBuffetModel(modelId);
+  const isBuffet = isBuffetServiceActive(store);
   const activeTierId = table?.buffetTier;
   const activeTier = store.buffetTiers?.find((t) => t.id === activeTierId);
   const ingMap = useMemo(() => new Map(store.ingredients.map((i) => [i.id, i])), [store.ingredients]);
