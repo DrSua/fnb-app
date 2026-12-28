@@ -1197,7 +1197,7 @@ export const POSView: React.FC<POSViewProps> = ({
                 ))}
               </div>
 
-              <div className={isMobileLayout ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5'}>
+              <div className={isMobileLayout ? 'flex flex-col gap-2' : 'grid grid-cols-1 xl:grid-cols-2 gap-2'}>
                 {filteredItems.map((item) => {
                   const estItemCogs = getItemUnitCogs(item);
                   const fc = item.price > 0 ? (estItemCogs / item.price) * 100 : 0;
@@ -1210,18 +1210,28 @@ export const POSView: React.FC<POSViewProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className={`rounded-2xl border p-2.5 flex flex-col justify-between ${
+                      className={`rounded-2xl border p-2.5 flex items-center justify-between gap-2.5 transition-colors ${
                         isLocked
                           ? 'bg-[#FAF8F5] border-dashed border-[#D98A16]/60'
                           : qty > 0
                           ? 'bg-[#FCF5DE]/60 border-[#D4AF37]'
-                          : 'bg-white border-[#E5E0D7]'
+                          : 'bg-white border-[#E5E0D7] hover:border-[#D4AF37]/60'
                       }`}
                     >
-                      <div>
-                        <div className="flex items-start justify-between gap-1 mb-1.5">
-                          <span className="w-9 h-9 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-xl">
-                            {item.imageEmoji}
+                      <span className="w-10 h-10 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-xl shrink-0">
+                        {item.imageEmoji}
+                      </span>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="font-extrabold text-[13px] text-[#1E1B18] leading-snug line-clamp-2">
+                          {item.name}
+                        </div>
+                        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
+                          <span className="font-black text-[12.5px] text-[#D95D39] tabular-nums">
+                            {item.price === 0 ? '0đ' : formatCompactVnd(item.price)}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#8C8276] truncate">
+                            {item.category}
                           </span>
                           {showCostInfo && item.price > 0 && (
                             <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums ${isFoodCostHealthy(fc)}`}>
@@ -1234,42 +1244,34 @@ export const POSView: React.FC<POSViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="font-bold text-[12.5px] text-[#1E1B18] leading-snug line-clamp-2">
-                          {item.name}
-                        </div>
                       </div>
 
-                      <div className="mt-2 pt-2 border-t border-[#F2EFE9] flex items-center justify-between gap-1">
-                        <span className="font-black text-[13px] text-[#D95D39] tabular-nums">
-                          {item.price === 0 ? '0đ' : formatCompactVnd(item.price)}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          {qty > 0 && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleDecrementItem(item.id)}
-                                className="w-7 h-7 rounded-lg bg-white border border-[#E5E0D7] flex items-center justify-center"
-                                aria-label={`Giảm ${item.name}`}
-                              >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <span className="w-4 text-center font-black text-[12px] tabular-nums">{qty}</span>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleIncrementItem(item)}
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                              isLocked
-                                ? 'bg-[#FEF4DF] text-[#9A6008]'
-                                : 'bg-[#14110E] text-[#F3CF6B]'
-                            }`}
-                            aria-label={`Thêm ${item.name}`}
-                          >
-                            {isLocked ? <Lock className="w-3 h-3" /> : <Plus className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {qty > 0 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleDecrementItem(item.id)}
+                              className="w-8 h-8 rounded-xl bg-white border border-[#E5E0D7] flex items-center justify-center active:scale-95 transition-transform"
+                              aria-label={`Giảm ${item.name}`}
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="w-5 text-center font-black text-[13px] tabular-nums">{qty}</span>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleIncrementItem(item)}
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center active:scale-95 transition-transform ${
+                            isLocked
+                              ? 'bg-[#FEF4DF] text-[#9A6008]'
+                              : 'bg-[#14110E] text-[#F3CF6B]'
+                          }`}
+                          aria-label={`Thêm ${item.name}`}
+                        >
+                          {isLocked ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-4 h-4" />}
+                        </button>
                       </div>
                     </div>
                   );
