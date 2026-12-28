@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Monitor, RefreshCw, Settings, Smartphone } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Cloud, CloudOff, Loader2, Monitor, RefreshCw, Settings, Smartphone } from 'lucide-react';
 import {
   AppTab,
   BuffetCostingMode,
@@ -30,6 +30,16 @@ import {
   triggerDownload,
   updateQrRequestStatus,
 } from './storage/repository';
+import {
+  CloudConnectionStatus,
+  fetchCloudModelState,
+  fetchCloudQrRequests,
+  getSupabaseConfig,
+  pushCloudModelState,
+  schedulePushCloudModelState,
+  subscribeCloudRealtime,
+  updateCloudQrRequestStatus,
+} from './storage/supabaseSync';
 import { generateId } from './utils/format';
 import { Sidebar } from './components/Layout/Sidebar';
 import { ModelOnboardingModal } from './components/Layout/ModelOnboardingModal';
@@ -44,6 +54,7 @@ import { CustomerQrOrderView } from './components/POS/CustomerQrOrderView';
 import { BatchStockInLine } from './components/Inventory/BarcodeStockInModal';
 import { BarcodeTrayOutModal } from './components/Inventory/BarcodeTrayOutModal';
 import { MobileConnectModal } from './components/Layout/MobileConnectModal';
+import { CloudSyncModal } from './components/Layout/CloudSyncModal';
 
 const VIEW_MODE_KEY = 'fnb_app_view_mode';
 
@@ -71,13 +82,20 @@ export function App() {
       return {
         modelId: validModel,
         tableId: sp.get('table') || 't1',
+        workspaceCode: sp.get('ws') || undefined,
       };
     }
     return null;
   }, []);
 
   if (qrParams) {
-    return <CustomerQrOrderView modelId={qrParams.modelId} tableId={qrParams.tableId} />;
+    return (
+      <CustomerQrOrderView
+        modelId={qrParams.modelId}
+        tableId={qrParams.tableId}
+        workspaceCode={qrParams.workspaceCode}
+      />
+    );
   }
 
   return <PosApplication />;
@@ -103,6 +121,14 @@ function PosApplication() {
     return 'mobile'; // Mặc định mở giao diện Mobile App để test ngay trên cả điện thoại và máy tính
   });
   const [mobileConnectOpen, setMobileConnectOpen] = useState<boolean>(false);
+  const [cloudModalOpen, setCloudModalOpen] = useState<boolean>(false);
+  const [cloudStatus, setCloudStatus] = useState<CloudConnectionStatus>(() =>
+    getSupabaseConfig() ? 'connecting' : 'offline'
+  );
+  const [cloudLastSyncedAt, setCloudLastSyncedAt] = useState<string | undefined>(undefined);
+  const [cloudRevision, setCloudRevision] = useState<number>(0);
+  const stateRef = useRef<StoreState>(state);
+  stateRef.current = state;
 
   const switchViewMode = (mode: 'mobile' | 'desktop') => {
     setViewMode(mode);
@@ -131,20 +157,89 @@ function PosApplication() {
 
   const model = BUSINESS_MODEL_MAP[state.modelId];
 
-  // Lắng nghe đơn gọi món QR thời gian thực từ các tab khác hoặc simulator
+  // Lắng nghe đơn gọi món QR & đồng bộ dữ liệu thời gian thực (Local + Supabase Cloud)
   useEffect(() => {
     setQrRequests(loadQrRequests(state.modelId));
-    return subscribeQrSync(() => {
-      setQrRequests(loadQrRequests(state.modelId));
+    const unsubLocal = subscribeQrSync(() => {
+      if (!getSupabaseConfig()) {
+        setQrRequests(loadQrRequests(state.modelId));
+      }
     });
-  }, [state.modelId]);
+
+    const cfg = getSupabaseConfig();
+    if (!cfg) {
+      setCloudStatus('offline');
+      return unsubLocal;
+    }
+
+    let alive = true;
+    setCloudStatus('connecting');
+
+    const refreshCloudQr = async () => {
+      const cloudReqs = await fetchCloudQrRequests(state.modelId);
+      if (alive && cloudReqs) {
+        setQrRequests(cloudReqs);
+      }
+    };
+
+    void (async () => {
+      const fetched = await fetchCloudModelState(state.modelId);
+      if (!alive) return;
+      if (fetched.error) {
+        setCloudStatus('error');
+      } else if (fetched.state) {
+        repository.saveModelState(fetched.state);
+        setState(fetched.state);
+        setCloudStatus('synced');
+        setCloudLastSyncedAt(fetched.updatedAt || new Date().toISOString());
+      } else {
+        // Quán/mô hình chưa có trên Cloud -> khởi tạo từ dữ liệu máy hiện tại
+        const seeded = await pushCloudModelState(stateRef.current);
+        if (!alive) return;
+        setCloudStatus(seeded.ok ? 'synced' : 'error');
+        if (seeded.ok) {
+          setCloudLastSyncedAt(seeded.updatedAt || new Date().toISOString());
+        }
+      }
+      await refreshCloudQr();
+    })();
+
+    const unsubCloud = subscribeCloudRealtime(state.modelId, {
+      onStoreState: (remoteState, updatedAt) => {
+        if (!alive) return;
+        repository.saveModelState(remoteState);
+        setState(remoteState);
+        setCloudStatus('synced');
+        setCloudLastSyncedAt(updatedAt || new Date().toISOString());
+      },
+      onQrRequestsChanged: () => {
+        void refreshCloudQr();
+      },
+    });
+
+    return () => {
+      alive = false;
+      unsubLocal();
+      unsubCloud();
+    };
+  }, [state.modelId, cloudRevision]);
 
   const updateState = (updater: (prev: StoreState) => StoreState) => {
-    setState((prev) => {
-      const next = updater(prev);
-      repository.saveModelState(next);
-      return next;
-    });
+    const next = updater(stateRef.current);
+    stateRef.current = next;
+    setState(next);
+    repository.saveModelState(next);
+    if (getSupabaseConfig()) {
+      setCloudStatus('syncing');
+      schedulePushCloudModelState(next, (res) => {
+        if (res.ok) {
+          setCloudStatus('synced');
+          setCloudLastSyncedAt(res.updatedAt || new Date().toISOString());
+        } else {
+          setCloudStatus('error');
+        }
+      });
+    }
   };
 
   const lowStockCount = useMemo(
@@ -273,11 +368,17 @@ function PosApplication() {
     });
     const updated = updateQrRequestStatus(state.modelId, req.id, 'accepted');
     setQrRequests(updated);
+    if (getSupabaseConfig()) {
+      void updateCloudQrRequestStatus(req.id, 'accepted');
+    }
   };
 
   const handleRejectQrRequest = (requestId: string) => {
     const updated = updateQrRequestStatus(state.modelId, requestId, 'rejected');
     setQrRequests(updated);
+    if (getSupabaseConfig()) {
+      void updateCloudQrRequestStatus(requestId, 'rejected');
+    }
   };
 
   const handleCompleteOrder = (payload: {
@@ -681,12 +782,83 @@ function PosApplication() {
   const handleImportJson = (jsonText: string) => {
     const restored = repository.importBackupJson(jsonText);
     setState(restored);
+    if (getSupabaseConfig()) {
+      setCloudStatus('syncing');
+      schedulePushCloudModelState(restored, (res) => {
+        setCloudStatus(res.ok ? 'synced' : 'error');
+        if (res.ok) setCloudLastSyncedAt(res.updatedAt || new Date().toISOString());
+      });
+    }
   };
 
   const handleResetDemo = (blank: boolean) => {
     const next = repository.resetModelToSeed(state.modelId, blank);
     setState(next);
+    if (getSupabaseConfig()) {
+      setCloudStatus('syncing');
+      schedulePushCloudModelState(next, (res) => {
+        setCloudStatus(res.ok ? 'synced' : 'error');
+        if (res.ok) setCloudLastSyncedAt(res.updatedAt || new Date().toISOString());
+      });
+    }
   };
+
+  const handlePullFromCloud = async () => {
+    setCloudStatus('syncing');
+    const fetched = await fetchCloudModelState(state.modelId);
+    if (fetched.error) {
+      setCloudStatus('error');
+      throw new Error(fetched.error);
+    }
+    if (!fetched.state) {
+      setCloudStatus('synced');
+      throw new Error('Trên Cloud chưa có dữ liệu cho mô hình này. Anh hãy bấm "Đẩy lên" trước.');
+    }
+    repository.saveModelState(fetched.state);
+    setState(fetched.state);
+    const cloudReqs = await fetchCloudQrRequests(state.modelId);
+    if (cloudReqs) setQrRequests(cloudReqs);
+    setCloudStatus('synced');
+    setCloudLastSyncedAt(fetched.updatedAt || new Date().toISOString());
+  };
+
+  const handlePushToCloud = async () => {
+    setCloudStatus('syncing');
+    const res = await pushCloudModelState(stateRef.current);
+    if (!res.ok) {
+      setCloudStatus('error');
+      throw new Error(res.error || 'Không đẩy được dữ liệu lên Cloud.');
+    }
+    setCloudStatus('synced');
+    setCloudLastSyncedAt(res.updatedAt || new Date().toISOString());
+  };
+
+  const cloudPillCls =
+    cloudStatus === 'synced'
+      ? 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/25'
+      : cloudStatus === 'syncing' || cloudStatus === 'connecting'
+      ? 'bg-[#FEF4DF] text-[#9A6008] border-[#D98A16]/30'
+      : cloudStatus === 'error'
+      ? 'bg-[#FDEAEA] text-[#C93B3B] border-[#C93B3B]/30'
+      : 'bg-white text-[#665E55] border-[#E5E0D7]';
+
+  const cloudPillLabel =
+    cloudStatus === 'synced'
+      ? 'Cloud'
+      : cloudStatus === 'syncing' || cloudStatus === 'connecting'
+      ? 'Sync...'
+      : cloudStatus === 'error'
+      ? 'Lỗi Cloud'
+      : 'Offline';
+
+  const renderCloudIcon = (cls = 'w-3.5 h-3.5') =>
+    cloudStatus === 'syncing' || cloudStatus === 'connecting' ? (
+      <Loader2 className={`${cls} animate-spin`} />
+    ) : cloudStatus === 'offline' ? (
+      <CloudOff className={cls} />
+    ) : (
+      <Cloud className={cls} />
+    );
 
   const tabTitles: Record<AppTab, string> = {
     pos: isMobileLayout ? 'Bán hàng' : 'Bán hàng tại quầy (POS)',
@@ -743,6 +915,17 @@ function PosApplication() {
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={() => setCloudModalOpen(true)}
+            className={`inline-flex items-center gap-1 ${
+              isMobileLayout ? 'px-2 py-1.5 text-[11px]' : 'px-2.5 py-2 text-[11.5px]'
+            } rounded-xl border font-bold transition-colors ${cloudPillCls}`}
+            title="Đồng bộ Cloud Supabase"
+          >
+            {renderCloudIcon('w-3.5 h-3.5')}
+            <span className={isMobileLayout ? 'hidden sm:inline' : ''}>{cloudPillLabel}</span>
+          </button>
           <button
             type="button"
             onClick={() => setModelModalOpen(true)}
@@ -863,6 +1046,13 @@ function PosApplication() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => setCloudModalOpen(true)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[12px] font-bold transition-colors ${cloudPillCls}`}
+              >
+                {renderCloudIcon('w-3.5 h-3.5')} {cloudPillLabel}
+              </button>
+              <button
+                type="button"
                 onClick={() => setMobileConnectOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1F7A5A] hover:bg-[#176147] text-white text-[12px] font-bold transition-colors"
               >
@@ -934,6 +1124,16 @@ function PosApplication() {
       <MobileConnectModal
         open={mobileConnectOpen}
         onClose={() => setMobileConnectOpen(false)}
+      />
+
+      <CloudSyncModal
+        open={cloudModalOpen}
+        status={cloudStatus}
+        lastSyncedAt={cloudLastSyncedAt}
+        onConfigChanged={() => setCloudRevision((r) => r + 1)}
+        onPullFromCloud={handlePullFromCloud}
+        onPushToCloud={handlePushToCloud}
+        onClose={() => setCloudModalOpen(false)}
       />
 
       <SettingsModal

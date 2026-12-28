@@ -1,31 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, QrCode, Smartphone, Wifi, X } from 'lucide-react';
-import { generateQrDataUrl } from '../../utils/qrCode';
+import { generateQrDataUrl, getAppBaseUrl } from '../../utils/qrCode';
 
 interface MobileConnectModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-function getSuggestedMobileUrl(): string {
-  if (typeof window === 'undefined') return 'http://127.0.0.1:5173';
-  const port = window.location.port || '5173';
-  const host = window.location.hostname;
-  const isLocal = host === 'localhost' || host === '127.0.0.1';
-  if (isLocal && typeof __LAN_IP__ !== 'undefined' && __LAN_IP__) {
-    return `${window.location.protocol}//${__LAN_IP__}:${port}`;
-  }
-  return window.location.origin;
-}
-
 export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({ open, onClose }) => {
-  const [url, setUrl] = useState<string>(getSuggestedMobileUrl);
+  const [url, setUrl] = useState<string>(getAppBaseUrl);
   const [qrImg, setQrImg] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setUrl(getSuggestedMobileUrl());
+    setUrl(getAppBaseUrl());
   }, [open]);
 
   useEffect(() => {
@@ -46,6 +35,7 @@ export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({ open, on
   if (!open) return null;
 
   const isLocalhostUrl = url.includes('127.0.0.1') || url.includes('localhost');
+  const isHttpsUrl = url.trim().toLowerCase().startsWith('https://');
 
   const handleCopy = async () => {
     try {
@@ -109,11 +99,20 @@ export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({ open, on
 
           <div className="space-y-2.5 text-[12.5px]">
             <div className="font-bold text-[#1E1B18] flex items-center gap-1.5">
-              <Wifi className="w-4 h-4 text-[#1F7A5A]" /> Cách mở trên điện thoại thật (3 bước)
+              <Wifi className="w-4 h-4 text-[#1F7A5A]" />
+              {isHttpsUrl ? 'Mở bằng 4G/5G hoặc Wi-Fi (HTTPS)' : 'Cách mở trên điện thoại thật (3 bước)'}
             </div>
             <ol className="space-y-1.5 list-decimal pl-5 text-[#4A433C]">
               <li>
-                Kết nối điện thoại và máy tính vào <strong>cùng 1 mạng Wi-Fi</strong>.
+                {isHttpsUrl ? (
+                  <>
+                    App đã chạy qua <strong>HTTPS</strong>: điện thoại nào cũng mở được bằng <strong>4G/5G hoặc Wi-Fi</strong>, bật camera quét mã trực tiếp!
+                  </>
+                ) : (
+                  <>
+                    Kết nối điện thoại và máy tính vào <strong>cùng 1 mạng Wi-Fi</strong>.
+                  </>
+                )}
               </li>
               <li>
                 Mở <strong>Camera</strong> trên điện thoại quét mã QR phía trên để vào app.
@@ -128,14 +127,16 @@ export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({ open, on
             </ol>
           </div>
 
-          <div className="rounded-xl bg-[#EFECE6] px-3.5 py-2.5 text-[11.5px] text-[#4A433C] space-y-1">
-            <div>
-              <strong>Lưu ý 1:</strong> Nếu điện thoại quay mãi không mở được, kiểm tra xem <em>Windows Firewall</em> có hỏi cho phép Node.js trên mạng nội bộ không.
+          {!isHttpsUrl && (
+            <div className="rounded-xl bg-[#EFECE6] px-3.5 py-2.5 text-[11.5px] text-[#4A433C] space-y-1">
+              <div>
+                <strong>Lưu ý 1:</strong> Nếu điện thoại báo lỗi không kết nối được qua Wi-Fi, anh nên dùng bản <strong>HTTPS GitHub Pages</strong> để chạy mọi lúc mọi nơi.
+              </div>
+              <div>
+                <strong>Lưu ý 2:</strong> Trình duyệt điện thoại chỉ bật Camera quét mã trực tiếp qua <code>HTTPS</code> hoặc <code>localhost</code>.
+              </div>
             </div>
-            <div>
-              <strong>Lưu ý 2:</strong> Trình duyệt điện thoại chỉ bật Camera quét mã trực tiếp qua <code>HTTPS</code> hoặc <code>localhost</code>; khi thử qua Wi-Fi <code>HTTP</code>, anh dùng nút <strong>Quét ảnh</strong> hoặc <strong>Chạm nhanh</strong>.
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

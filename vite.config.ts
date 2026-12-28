@@ -25,6 +25,7 @@ function detectLanIp(): string {
 
 // Cấu hình Vite kèm React, Tailwind CSS v4, biến LAN IP và môi trường test Vitest
 export default defineConfig({
+  base: './',
   plugins: [react(), tailwindcss()],
   define: {
     __LAN_IP__: JSON.stringify(detectLanIp()),

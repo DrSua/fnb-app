@@ -6,7 +6,7 @@ import App from './App.tsx';
 // Chỉ đăng ký PWA service worker ở bản build production để dev HMR luôn tức thì
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
 

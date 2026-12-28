@@ -16,12 +16,31 @@ export async function generateQrDataUrl(text: string, width = 220): Promise<stri
 }
 
 /**
- * Tạo đường dẫn đặt món QR cho từng bàn (hỗ trợ cả mở thử trên máy tính lẫn quét bằng điện thoại cùng Wi-Fi).
+ * Lấy URL gốc hiện tại của app để tạo link QR đúng cả trên localhost/LAN lẫn GitHub Pages (/fnb-app/).
+ */
+export function getAppBaseUrl(): string {
+  if (typeof window === 'undefined') return 'http://127.0.0.1:5173';
+  const host = window.location.hostname;
+  const port = window.location.port || '5173';
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  if (isLocal && typeof __LAN_IP__ !== 'undefined' && __LAN_IP__) {
+    return `${window.location.protocol}//${__LAN_IP__}:${port}`;
+  }
+  const cleanPath = window.location.pathname
+    .replace(/\/index\.html$/i, '')
+    .replace(/\/+$/, '');
+  return `${window.location.origin}${cleanPath}`;
+}
+
+/**
+ * Tạo đường dẫn đặt món QR cho từng bàn (hỗ trợ cả mở thử trên máy tính lẫn quét bằng điện thoại 5G/Wi-Fi).
+ * Lưu ý bảo mật: chỉ truyền mã quán công khai `ws` (không truyền key/secret qua URL).
  */
 export function buildTableQrUrl(
   baseUrl: string,
   modelId: BusinessModelId,
-  tableId: string
+  tableId: string,
+  workspaceCode?: string
 ): string {
   const cleanBase = baseUrl.replace(/\/+$/, '');
   const params = new URLSearchParams({
@@ -29,6 +48,10 @@ export function buildTableQrUrl(
     model: modelId,
     table: tableId,
   });
+  const ws = workspaceCode?.trim();
+  if (ws) {
+    params.set('ws', ws);
+  }
   return `${cleanBase}/?${params.toString()}`;
 }
 

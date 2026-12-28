@@ -2,14 +2,15 @@
   "name": "F&B App — Quản lý bán hàng & Giá vốn",
   "short_name": "F&B App",
   "description": "Ứng dụng quản lý bán hàng POS, kho nguyên liệu, QR gọi món & giá vốn chuyên nghiệp cho quán F&B",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#F7F5F0",
   "theme_color": "#1E1B18",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

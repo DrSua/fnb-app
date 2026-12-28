@@ -29,12 +29,20 @@ import {
   repository,
   subscribeQrSync,
 } from '../../storage/repository';
+import {
+  fetchCloudModelState,
+  fetchCloudQrRequests,
+  getSupabaseConfig,
+  pushCloudQrRequest,
+  subscribeCloudRealtime,
+} from '../../storage/supabaseSync';
 import { formatTime, formatVnd, generateId, minutesSince } from '../../utils/format';
 import { ItemCustomizeModal } from './ItemCustomizeModal';
 
 interface CustomerQrOrderViewProps {
   modelId: BusinessModelId;
   tableId: string;
+  workspaceCode?: string; // Mã quán công khai (chỉ dùng đồng bộ Supabase, không phải secret)
   embedded?: boolean; // true khi mở mô phỏng ngay trong modal
   onClose?: () => void;
   onOrderSent?: () => void;
@@ -43,27 +51,71 @@ interface CustomerQrOrderViewProps {
 export const CustomerQrOrderView: React.FC<CustomerQrOrderViewProps> = ({
   modelId,
   tableId,
+  workspaceCode,
   embedded = false,
   onClose,
   onOrderSent,
 }) => {
   const [store, setStore] = useState<StoreState>(() => repository.loadModelState(modelId));
   const [requests, setRequests] = useState<QrOrderRequest[]>(() => loadQrRequests(modelId));
+  const [cloudActive, setCloudActive] = useState<boolean>(() => Boolean(getSupabaseConfig(workspaceCode)));
   const [selectedCat, setSelectedCat] = useState<string>('Tất cả');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [upgradeTier, setUpgradeTier] = useState<BuffetTierId | undefined>(undefined);
   const [note, setNote] = useState('');
   const [customizeItem, setCustomizeItem] = useState<MenuItem | null>(null);
   const [sentBanner, setSentBanner] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   useEffect(() => {
-    const refresh = () => {
+    const refreshLocal = () => {
       setStore(repository.loadModelState(modelId));
       setRequests(loadQrRequests(modelId));
     };
-    refresh();
-    return subscribeQrSync(refresh);
-  }, [modelId]);
+    refreshLocal();
+    const unsubLocal = subscribeQrSync(refreshLocal);
+
+    const hasCloud = Boolean(getSupabaseConfig(workspaceCode));
+    setCloudActive(hasCloud);
+    if (!hasCloud) {
+      return unsubLocal;
+    }
+
+    let alive = true;
+    const refreshCloudQr = async () => {
+      const cloudReqs = await fetchCloudQrRequests(modelId, workspaceCode);
+      if (alive && cloudReqs) {
+        setRequests(cloudReqs);
+      }
+    };
+
+    void (async () => {
+      const { state: cloudState } = await fetchCloudModelState(modelId, workspaceCode);
+      if (alive && cloudState) {
+        setStore(cloudState);
+      }
+      await refreshCloudQr();
+    })();
+
+    const unsubCloud = subscribeCloudRealtime(
+      modelId,
+      {
+        onStoreState: (remoteState) => {
+          if (alive) setStore(remoteState);
+        },
+        onQrRequestsChanged: () => {
+          void refreshCloudQr();
+        },
+      },
+      workspaceCode
+    );
+
+    return () => {
+      alive = false;
+      unsubLocal();
+      unsubCloud();
+    };
+  }, [modelId, workspaceCode]);
 
   const table = useMemo(
     () => store.tables.find((t) => t.id === tableId),
@@ -172,6 +224,7 @@ export const CustomerQrOrderView: React.FC<CustomerQrOrderViewProps> = ({
 
   const handleSendOrder = () => {
     if (cart.length === 0 && !upgradeTier) return;
+    setSendError(null);
     const req: QrOrderRequest = {
       id: generateId('qrreq'),
       createdAt: new Date().toISOString(),
@@ -188,8 +241,20 @@ export const CustomerQrOrderView: React.FC<CustomerQrOrderViewProps> = ({
     setCart([]);
     setUpgradeTier(undefined);
     setNote('');
-    setSentBanner('Đã gửi yêu cầu xuống quầy! Vui lòng chờ nhân viên xác nhận.');
-    setTimeout(() => setSentBanner(null), 4000);
+
+    if (cloudActive) {
+      void pushCloudQrRequest(req, workspaceCode).then((res) => {
+        if (res.ok) {
+          setSentBanner('Đã gửi đơn qua Cloud tới quầy thu ngân! Vui lòng chờ xác nhận.');
+          setTimeout(() => setSentBanner(null), 4000);
+        } else {
+          setSendError(`Đã lưu tạm trên máy nhưng chưa gửi được lên Cloud (${res.error || 'mất mạng'}). Hãy báo nhân viên kiểm tra.`);
+        }
+      });
+    } else {
+      setSentBanner('Đã gửi yêu cầu xuống quầy! Vui lòng chờ nhân viên xác nhận.');
+      setTimeout(() => setSentBanner(null), 4000);
+    }
     onOrderSent?.();
   };
 
@@ -266,6 +331,12 @@ export const CustomerQrOrderView: React.FC<CustomerQrOrderViewProps> = ({
           <div className="rounded-xl bg-[#E6F4EE] border border-[#1F7A5A]/30 text-[#1F7A5A] px-3.5 py-2.5 text-[12.5px] font-bold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{sentBanner}</span>
+          </div>
+        )}
+
+        {sendError && (
+          <div className="rounded-xl bg-[#FDEAEA] border border-[#C93B3B]/30 text-[#C93B3B] px-3.5 py-2.5 text-[12px] font-semibold">
+            {sendError}
           </div>
         )}
 

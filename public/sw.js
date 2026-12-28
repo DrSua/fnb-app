@@ -3,7 +3,7 @@ const CACHE_NAME = 'fnb-app-shell-v1';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/icon.svg', '/manifest.webmanifest']).catch(() => {})));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(['./', './icon.svg', './manifest.webmanifest']).catch(() => {})));
 });
 
 self.addEventListener('activate', (event) => {
@@ -31,6 +31,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')))
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('./')))
   );
 });

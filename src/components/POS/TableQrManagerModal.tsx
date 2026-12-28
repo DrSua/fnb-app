@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Printer, QrCode, Smartphone, X } from 'lucide-react';
 import { BusinessModelId, TableEntity } from '../../types/fnb';
-import { buildTableQrUrl, generateQrDataUrl } from '../../utils/qrCode';
+import { buildTableQrUrl, generateQrDataUrl, getAppBaseUrl } from '../../utils/qrCode';
+import { getSupabaseConfig } from '../../storage/supabaseSync';
 
 interface TableQrManagerModalProps {
   open: boolean;
@@ -20,17 +21,10 @@ export const TableQrManagerModal: React.FC<TableQrManagerModalProps> = ({
   onPreviewCustomer,
   onClose,
 }) => {
-  const [baseUrl, setBaseUrl] = useState<string>(() => {
-    if (typeof window === 'undefined') return 'http://127.0.0.1:5173';
-    const host = window.location.hostname;
-    const port = window.location.port || '5173';
-    if ((host === 'localhost' || host === '127.0.0.1') && typeof __LAN_IP__ !== 'undefined' && __LAN_IP__) {
-      return `${window.location.protocol}//${__LAN_IP__}:${port}`;
-    }
-    return window.location.origin;
-  });
+  const [baseUrl, setBaseUrl] = useState<string>(getAppBaseUrl);
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const activeWorkspace = getSupabaseConfig()?.workspaceCode;
 
   const stations =
     tables.length > 0
@@ -51,7 +45,7 @@ export const TableQrManagerModal: React.FC<TableQrManagerModalProps> = ({
     let active = true;
     Promise.all(
       stations.map(async (st) => {
-        const url = buildTableQrUrl(baseUrl, modelId, st.id);
+        const url = buildTableQrUrl(baseUrl, modelId, st.id, activeWorkspace);
         const dataUrl = await generateQrDataUrl(url, 200);
         return [st.id, dataUrl] as const;
       })
@@ -62,7 +56,7 @@ export const TableQrManagerModal: React.FC<TableQrManagerModalProps> = ({
     return () => {
       active = false;
     };
-  }, [open, baseUrl, modelId, tables.length]);
+  }, [open, baseUrl, modelId, tables.length, activeWorkspace]);
 
   if (!open) return null;
 
@@ -118,7 +112,9 @@ export const TableQrManagerModal: React.FC<TableQrManagerModalProps> = ({
             className="flex-1 px-3 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] text-[12.5px] font-mono-num"
           />
           <span className="text-[11px] text-[#665E55]">
-            Mẹo: Để điện thoại thật quét trong cùng Wi-Fi, đổi thành IP máy tính (VD: <code>http://192.168.1.10:5173</code>).
+            {activeWorkspace
+              ? `Đang bật Cloud (${activeWorkspace}) — khách quét bằng 4G/5G vẫn gửi thẳng về quầy.`
+              : 'Mẹo: Bật Supabase Cloud để khách quét từ 4G/5G gửi đơn thẳng về quầy.'}
           </span>
         </div>
 
@@ -128,7 +124,7 @@ export const TableQrManagerModal: React.FC<TableQrManagerModalProps> = ({
           className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
         >
           {stations.map((st) => {
-            const url = buildTableQrUrl(baseUrl, modelId, st.id);
+            const url = buildTableQrUrl(baseUrl, modelId, st.id, activeWorkspace);
             const imgSrc = qrMap[st.id];
             return (
               <div
