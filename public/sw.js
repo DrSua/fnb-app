@@ -1,5 +1,5 @@
-// Service worker (chỉ đăng ký ở bản production) giúp cài FnB App thành Web App / WebAPK và mở nhanh kể cả khi mất mạng
-const CACHE_NAME = 'fnb-app-shell-v3';
+// Service worker (chỉ đăng ký ở bản production) giúp cài FnB App thành Web App / WebAPK và cập nhật 1 chạm
+const CACHE_NAME = 'fnb-app-shell-v4';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,6 @@ const PRECACHE_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS).catch(() => {}))
   );
@@ -27,11 +26,20 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Luôn bỏ qua cache đối với version.json để phát hiện bản mới tức thì
+  if (url.pathname.endsWith('/version.json')) return;
 
   // Chiến lược network-first: luôn ưu tiên bản mới nhất khi có mạng, dự phòng cache khi offline
   event.respondWith(

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Cloud, CloudOff, Download, Loader2, Monitor, RefreshCw, Settings, Smartphone } from 'lucide-react';
+import { ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, RefreshCw, Settings, Smartphone, X } from 'lucide-react';
 import {
   AppTab,
   BuffetCostingMode,
@@ -57,6 +57,7 @@ import { MobileConnectModal } from './components/Layout/MobileConnectModal';
 import { CloudSyncModal } from './components/Layout/CloudSyncModal';
 import { PwaInstallPopup } from './components/Layout/PwaInstallPopup';
 import { usePwaInstall } from './pwa/installPrompt';
+import { useAppUpdater } from './pwa/appUpdater';
 
 const VIEW_MODE_KEY = 'fnb_app_view_mode';
 
@@ -163,10 +164,38 @@ function PosApplication() {
     open: false,
     manual: false,
   });
+  const {
+    hasUpdate,
+    isChecking: isCheckingUpdate,
+    isUpdating: isApplyingUpdate,
+    latestBuildId,
+    checkForUpdate,
+    applyUpdate,
+  } = useAppUpdater();
+  const [dismissedUpdateId, setDismissedUpdateId] = useState<string | null>(null);
 
   const showGlobalToast = (msg: string) => {
     setGlobalToast(msg);
     setTimeout(() => setGlobalToast(null), 3000);
+  };
+
+  const handleUpdateButtonClick = () => {
+    if (isApplyingUpdate) return;
+    if (hasUpdate) {
+      showGlobalToast('Đang cập nhật FnB App lên bản mới nhất...');
+      void applyUpdate();
+      return;
+    }
+    void checkForUpdate().then((res) => {
+      if (res.hasUpdate) {
+        showGlobalToast('Đã có bản cập nhật mới! Đang cập nhật...');
+        void applyUpdate();
+      } else if (res.offline) {
+        showGlobalToast('Đang ngoại tuyến — chưa kiểm tra được bản mới.');
+      } else {
+        showGlobalToast('FnB App đang ở phiên bản mới nhất!');
+      }
+    });
   };
 
   // Tự động hiện popup cài đặt App sau khi mở trang (bỏ qua nếu đã cài hoặc đã chọn "Để sau" trong 24h)
@@ -961,7 +990,7 @@ function PosApplication() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className={`flex items-center ${isMobileLayout ? 'gap-1' : 'gap-1.5'} shrink-0`}>
           {!isNarrowViewport && !isMobileLayout && (
             <>
               <button
@@ -981,6 +1010,33 @@ function PosApplication() {
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={handleUpdateButtonClick}
+            disabled={isApplyingUpdate}
+            className={`relative inline-flex items-center gap-1 ${
+              isMobileLayout ? 'p-2 text-[11px]' : 'px-2.5 py-2 text-[11.5px]'
+            } rounded-xl border font-bold transition-colors ${
+              hasUpdate
+                ? 'bg-[#14110E] text-[#F3CF6B] border-[#D4AF37]/60 shadow-sm hover:bg-[#2A2319]'
+                : 'bg-white text-[#665E55] border-[#E5E0D7] hover:border-[#D4AF37] hover:text-[#14110E]'
+            }`}
+            title={hasUpdate ? 'Có bản cập nhật mới — bấm để cập nhật ngay!' : 'Kiểm tra & cập nhật FnB App'}
+            aria-label={hasUpdate ? 'Có bản cập nhật mới' : 'Cập nhật ứng dụng'}
+          >
+            {isApplyingUpdate || isCheckingUpdate ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ArrowUpCircle className="w-3.5 h-3.5" />
+            )}
+            {!isMobileLayout && <span>{hasUpdate ? 'Cập nhật mới' : 'Cập nhật'}</span>}
+            {hasUpdate && (
+              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F3CF6B] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D4AF37] ring-2 ring-[#F7F5F0]" />
+              </span>
+            )}
+          </button>
           {!isPwaInstalled && (
             <button
               type="button"
@@ -1124,6 +1180,29 @@ function PosApplication() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleUpdateButtonClick}
+                disabled={isApplyingUpdate}
+                className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[12px] font-bold transition-colors ${
+                  hasUpdate
+                    ? 'bg-[#14110E] text-[#F3CF6B] border-[#D4AF37]/60 shadow-sm hover:bg-[#2A2319]'
+                    : 'bg-white text-[#665E55] border-[#E5E0D7] hover:border-[#D4AF37] hover:text-[#14110E]'
+                }`}
+              >
+                {isApplyingUpdate || isCheckingUpdate ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ArrowUpCircle className="w-3.5 h-3.5" />
+                )}
+                {hasUpdate ? 'Cập nhật mới!' : 'Cập nhật'}
+                {hasUpdate && (
+                  <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F3CF6B] opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D4AF37] ring-2 ring-white" />
+                  </span>
+                )}
+              </button>
               {!isPwaInstalled && (
                 <button
                   type="button"
@@ -1259,6 +1338,41 @@ function PosApplication() {
         onCommitTrayOut={handleCommitTrayOut}
         onClose={() => setTrayOutOpen(false)}
       />
+
+      {hasUpdate && dismissedUpdateId !== (latestBuildId || 'sw_waiting') && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[64] w-[calc(100%-24px)] max-w-[420px]">
+          <div className="bg-[#14110E] text-white border border-[#D4AF37]/55 rounded-2xl shadow-2xl px-3.5 py-2.5 flex items-center gap-2.5">
+            <ArrowUpCircle className="w-5 h-5 text-[#F3CF6B] shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="text-[12.5px] font-bold text-[#F3CF6B] leading-tight">
+                Có bản cập nhật FnB App mới!
+              </div>
+              <div className="text-[10.5px] text-[#C8C0B4] truncate">
+                Bấm để tải bản mới nhất (giữ nguyên dữ liệu quán).
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={isApplyingUpdate}
+              onClick={() => {
+                showGlobalToast('Đang cập nhật FnB App lên bản mới nhất...');
+                void applyUpdate();
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#D4AF37] hover:bg-[#E5C158] disabled:opacity-70 text-[#14110E] text-[12px] font-extrabold shrink-0 transition-colors"
+            >
+              {isApplyingUpdate ? 'Đang tải...' : 'Cập nhật ngay'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissedUpdateId(latestBuildId || 'sw_waiting')}
+              aria-label="Ẩn thông báo cập nhật"
+              className="p-1 rounded-lg hover:bg-white/10 text-[#C8C0B4] shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {globalToast && (
         <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-[#1E1B18] text-white px-5 py-2.5 rounded-full shadow-xl text-[13px] font-semibold whitespace-nowrap max-w-[90vw] truncate">

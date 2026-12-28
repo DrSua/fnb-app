@@ -3,13 +3,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
+import { registerAppServiceWorker } from './pwa/appUpdater';
 
-// Chỉ đăng ký PWA service worker ở bản build production để dev HMR luôn tức thì
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
-  });
-}
+// Đăng ký Service Worker có kiểm soát cập nhật 1 chạm ở bản production
+registerAppServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
