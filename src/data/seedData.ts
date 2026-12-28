@@ -185,21 +185,21 @@ function getBlueprint(modelId: BusinessModelId): RawSeedBlueprint {
       return {
         buffetTiers: DEFAULT_BUFFET_TIERS,
         ingredients: [
-          // RỔ 1 — Chung cho TẤT CẢ hạng vé (199K, 289K, 399K)
-          { id: 'bf_pork', sku: 'BF-HEO', barcode: '200001000011', name: 'Nạc vai heo ướp BBQ', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 20000, currentStock: 14600, minStock: 5000, unitCost: 120, yieldPercent: 95, expiryDate: isoDaysFromNow(4), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
-          { id: 'bf_chicken', sku: 'BF-GA', barcode: '200001000028', name: 'Đùi gà phi lê sốt mật ong', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 14000, currentStock: 10500, minStock: 4000, unitCost: 95, yieldPercent: 94, expiryDate: isoDaysFromNow(3), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
-          { id: 'bf_balls', sku: 'BF-VIEN', barcode: '200001000035', name: 'Viên thả lẩu tổng hợp', category: 'ready_made', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 10000, currentStock: 7200, minStock: 3000, unitCost: 90, yieldPercent: 100, expiryDate: isoDaysFromNow(14), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
-          { id: 'bf_veg', sku: 'BF-RAU', barcode: '200001000042', name: 'Rau nấm + Cốt lẩu + Tráng miệng', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 25000, currentStock: 17000, minStock: 6000, unitCost: 40, yieldPercent: 88, expiryDate: isoDaysFromNow(2), costingRule: 'allocated_overhead', buffetPool: 'pool_standard' },
+          // RỔ 1 — Chung cho TẤT CẢ hạng vé (199K, 289K, 399K) -> Tổng dùng thực tế: 1.260.000đ / 21 eq = 60.000đ/eq (30,2% trên vé 199K)
+          { id: 'bf_pork', sku: 'BF-HEO', barcode: '200001000011', name: 'Nạc vai heo ướp BBQ', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 20000, currentStock: 15500, minStock: 5000, unitCost: 120, yieldPercent: 95, expiryDate: isoDaysFromNow(4), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+          { id: 'bf_chicken', sku: 'BF-GA', barcode: '200001000028', name: 'Đùi gà phi lê sốt mật ong', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 14000, currentStock: 11000, minStock: 4000, unitCost: 95, yieldPercent: 94, expiryDate: isoDaysFromNow(3), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+          { id: 'bf_balls', sku: 'BF-VIEN', barcode: '200001000035', name: 'Viên thả lẩu tổng hợp', category: 'ready_made', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 10000, currentStock: 8500, minStock: 3000, unitCost: 90, yieldPercent: 100, expiryDate: isoDaysFromNow(14), costingRule: 'periodic_count', buffetPool: 'pool_standard' },
+          { id: 'bf_veg', sku: 'BF-RAU', barcode: '200001000042', name: 'Rau nấm + Cốt lẩu + Tráng miệng', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 25000, currentStock: 17500, minStock: 6000, unitCost: 40, yieldPercent: 88, expiryDate: isoDaysFromNow(2), costingRule: 'allocated_overhead', buffetPool: 'pool_standard' },
 
-          // RỔ 2 — Chỉ mở cho Vé Hải Sản (289K) & Vé VIP (399K)
-          { id: 'bf_beef', sku: 'BF-BO', barcode: '200001000059', name: 'Ba chỉ bò Mỹ cuộn nấm', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 16000, currentStock: 12200, minStock: 5000, unitCost: 190, yieldPercent: 92, expiryDate: isoDaysFromNow(5), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
-          { id: 'bf_shrimp', sku: 'BF-TOM', barcode: '200001000066', name: 'Tôm sú tươi size 30', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 8000, currentStock: 4800, minStock: 5000, unitCost: 235, yieldPercent: 85, expiryDate: isoDaysFromNow(2), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
-          { id: 'bf_squid', sku: 'BF-MUC', barcode: '200001000073', name: 'Mực ống & Hàu nướng phô mai', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 10000, currentStock: 7600, minStock: 3000, unitCost: 180, yieldPercent: 88, expiryDate: isoDaysFromNow(2), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
+          // RỔ 2 — Chỉ mở cho Vé Hải Sản (289K) & Vé VIP (399K) -> Tổng dùng thực tế: 631.500đ / 14 eq = 45.107đ/eq (36,4% trên vé 289K)
+          { id: 'bf_beef', sku: 'BF-BO', barcode: '200001000059', name: 'Ba chỉ bò Mỹ cuộn nấm', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 16000, currentStock: 14500, minStock: 5000, unitCost: 190, yieldPercent: 92, expiryDate: isoDaysFromNow(5), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
+          { id: 'bf_shrimp', sku: 'BF-TOM', barcode: '200001000066', name: 'Tôm sú tươi size 30', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 5800, currentStock: 4900, minStock: 5000, unitCost: 235, yieldPercent: 85, expiryDate: isoDaysFromNow(2), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
+          { id: 'bf_squid', sku: 'BF-MUC', barcode: '200001000073', name: 'Mực ống & Hàu nướng phô mai', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 10000, currentStock: 9250, minStock: 3000, unitCost: 180, yieldPercent: 88, expiryDate: isoDaysFromNow(2), costingRule: 'periodic_count', buffetPool: 'pool_premium' },
 
-          // RỔ 3 — Chỉ mở cho Vé VIP Wagyu & Sashimi (399K)
-          { id: 'bf_wagyu', sku: 'BF-WG', barcode: '200001000080', name: 'Bò Wagyu Nhật nướng đá', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 4000, currentStock: 3200, minStock: 1500, unitCost: 620, yieldPercent: 94, expiryDate: isoDaysFromNow(3), costingRule: 'periodic_count', buffetPool: 'pool_vip' },
-          { id: 'bf_salmon', sku: 'BF-HOI', barcode: '200001000097', name: 'Sashimi Cá hồi Nauy tươi', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 3500, currentStock: 2650, minStock: 1200, unitCost: 420, yieldPercent: 90, expiryDate: isoDaysFromNow(2), costingRule: 'periodic_count', buffetPool: 'pool_vip' },
-          { id: 'bf_lobster', sku: 'BF-TCX', barcode: '200001000103', name: 'Tôm càng xanh nướng bơ tỏi', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 5000, currentStock: 3800, minStock: 1800, unitCost: 340, yieldPercent: 84, expiryDate: isoDaysFromNow(1), costingRule: 'periodic_count', buffetPool: 'pool_vip' },
+          // RỔ 3 — Chỉ mở cho Vé VIP Wagyu & Sashimi (399K) -> Tổng dùng thực tế: 245.000đ / 4 eq = 61.250đ/eq (41,7% trên vé 399K - vàng cảnh báo!)
+          { id: 'bf_wagyu', sku: 'BF-WG', barcode: '200001000080', name: 'Bò Wagyu Nhật nướng đá', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 4000, currentStock: 3850, minStock: 1500, unitCost: 620, yieldPercent: 94, expiryDate: isoDaysFromNow(3), costingRule: 'periodic_count', buffetPool: 'pool_vip' },
+          { id: 'bf_salmon', sku: 'BF-HOI', barcode: '200001000097', name: 'Sashimi Cá hồi Nauy tươi', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 3500, currentStock: 3300, minStock: 1200, unitCost: 420, yieldPercent: 90, expiryDate: isoDaysFromNow(2), costingRule: 'periodic_count', buffetPool: 'pool_vip' },
+          { id: 'bf_lobster', sku: 'BF-TCX', barcode: '200001000103', name: 'Tôm càng xanh nướng bơ tỏi', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 5000, currentStock: 4800, minStock: 1800, unitCost: 340, yieldPercent: 84, expiryDate: isoDaysFromNow(1), costingRule: 'periodic_count', buffetPool: 'pool_vip' },
 
           // ĐỒ UỐNG / PHỤ THU NGOÀI VÉ (trừ trực tiếp từng cái/lon/phần)
           { id: 'bf_drink_bar', sku: 'BF-LNC', barcode: '8934588012112', name: 'Line nước ngọt & kem tươi', category: 'beverage', usageUnit: 'phần', purchaseUnit: 'hộp', conversionRate: 20, openingStock: 120, currentStock: 98, minStock: 20, unitCost: 11000, yieldPercent: 100, expiryDate: isoDaysFromNow(30), costingRule: 'unit_direct', buffetPool: 'addon_direct' },
@@ -207,16 +207,16 @@ function getBlueprint(modelId: BusinessModelId): RawSeedBlueprint {
           { id: 'bf_cheese', sku: 'BF-PM', barcode: '8935049500194', name: 'Phô mai Mozzarella gọi thêm', category: 'fresh', usageUnit: 'g', purchaseUnit: 'kg', conversionRate: 1000, openingStock: 3500, currentStock: 2900, minStock: 1500, unitCost: 230, yieldPercent: 98, expiryDate: isoDaysFromNow(14), costingRule: 'unit_direct', buffetPool: 'addon_direct' },
         ],
         buffetClosingCounts: {
-          bf_pork: 14600,
-          bf_chicken: 10500,
-          bf_balls: 7200,
-          bf_veg: 17000,
-          bf_beef: 12200,
-          bf_shrimp: 4800,
-          bf_squid: 7600,
-          bf_wagyu: 3200,
-          bf_salmon: 2650,
-          bf_lobster: 3800,
+          bf_pork: 15500,
+          bf_chicken: 11000,
+          bf_balls: 8500,
+          bf_veg: 17500,
+          bf_beef: 14500,
+          bf_shrimp: 4900,
+          bf_squid: 9250,
+          bf_wagyu: 3850,
+          bf_salmon: 3300,
+          bf_lobster: 4800,
         },
         menuItems: [
           // 6 MẶT HÀNG VÉ BUFFET (tính lợi nhuận thực bằng chốt cân 3 rổ cuối ca)

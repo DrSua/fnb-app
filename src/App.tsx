@@ -391,6 +391,7 @@ function PosApplication() {
     if (lines.length === 0) return;
     updateState((prev) => {
       let nextIngredients = [...prev.ingredients];
+      const nextClosingCounts = prev.buffetClosingCounts ? { ...prev.buffetClosingCounts } : undefined;
       const newMovements: StockMovement[] = [];
       const nowIso = new Date().toISOString();
 
@@ -415,6 +416,11 @@ function PosApplication() {
           expiryDate: line.expiryDate || target.expiryDate,
         };
 
+        // Hàng mới nhập vào kho chưa được ăn -> cộng tương ứng vào tồn cuối dự kiến để không đội giá vốn giả
+        if (nextClosingCounts && nextClosingCounts[target.id] !== undefined) {
+          nextClosingCounts[target.id] = Math.round((nextClosingCounts[target.id] + addedUsageQty) * 100) / 100;
+        }
+
         newMovements.unshift({
           id: generateId('mv'),
           createdAt: nowIso,
@@ -433,6 +439,7 @@ function PosApplication() {
       return {
         ...prev,
         ingredients: nextIngredients,
+        buffetClosingCounts: nextClosingCounts,
         stockMovements: [...newMovements, ...prev.stockMovements].slice(0, 200),
       };
     });

@@ -1,11 +1,12 @@
 import { BusinessModelId, Ingredient, Order, QrOrderRequest, StoreState } from '../types/fnb';
 import { createSeedStoreState } from '../data/seedData';
 
-// Nâng lên v2 để tự động nạp schema 9 mô hình mới (Buffet Tự Chọn theo vé + Set & Combo + Barcode)
-const KEY_PREFIX = 'fnb_app_v2_store_';
-const ACTIVE_MODEL_KEY = 'fnb_app_v2_active_model';
-const QR_REQ_PREFIX = 'fnb_app_v2_qr_requests_';
-const QR_CHANNEL_NAME = 'fnb_app_qr_sync_v2';
+// Nâng lên v3 để nạp số cân chốt ca Buffet Tự Chọn chuẩn xác + QR sync cùng tab
+const KEY_PREFIX = 'fnb_app_v3_store_';
+const ACTIVE_MODEL_KEY = 'fnb_app_v3_active_model';
+const QR_REQ_PREFIX = 'fnb_app_v3_qr_requests_';
+const QR_CHANNEL_NAME = 'fnb_app_qr_sync_v3';
+const LOCAL_SYNC_EVENT = 'fnb_qr_local_sync';
 
 // Giao diện Repository giúp dễ dàng chuyển từ LocalStorage (0đ) sang Supabase khi thương mại hóa
 export interface DataRepository {
@@ -114,6 +115,10 @@ function getBroadcastChannel(): BroadcastChannel | null {
 export function broadcastQrUpdate(): void {
   try {
     getBroadcastChannel()?.postMessage({ type: 'sync', ts: Date.now() });
+    // Phát sự kiện nội bộ để Simulator QR & POS trong CÙNG 1 tab cập nhật ngay lập tức
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(LOCAL_SYNC_EVENT));
+    }
   } catch {
     // Bỏ qua nếu không hỗ trợ
   }
@@ -167,10 +172,12 @@ export function subscribeQrSync(onUpdate: () => void): () => void {
   const handleMessage = () => onUpdate();
 
   window.addEventListener('storage', handleStorage);
+  window.addEventListener(LOCAL_SYNC_EVENT, handleMessage);
   ch?.addEventListener('message', handleMessage);
 
   return () => {
     window.removeEventListener('storage', handleStorage);
+    window.removeEventListener(LOCAL_SYNC_EVENT, handleMessage);
     ch?.removeEventListener('message', handleMessage);
   };
 }
