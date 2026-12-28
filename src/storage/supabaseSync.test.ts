@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   clearSupabaseLocalConfig,
   fetchCloudQrRequests,
@@ -17,20 +17,26 @@ describe('Supabase Cloud Sync helpers', () => {
   });
 
   it('hoạt động an toàn offline khi chưa cấu hình Supabase', async () => {
-    clearSupabaseLocalConfig();
-    expect(getSupabaseConfig()).toBeNull();
-    expect(getSupabaseClient()).toBeNull();
-    expect(await fetchCloudQrRequests('buffet')).toBeNull();
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+    try {
+      clearSupabaseLocalConfig();
+      expect(getSupabaseConfig()).toBeNull();
+      expect(getSupabaseClient()).toBeNull();
+      expect(await fetchCloudQrRequests('buffet')).toBeNull();
 
-    const pushRes = await pushCloudQrRequest({
-      id: 'qr_test',
-      createdAt: new Date().toISOString(),
-      modelId: 'buffet',
-      tableId: 't1',
-      tableName: 'Bàn 1',
-      items: [],
-      status: 'pending',
-    });
-    expect(pushRes.ok).toBe(false);
+      const pushRes = await pushCloudQrRequest({
+        id: 'qr_test',
+        createdAt: new Date().toISOString(),
+        modelId: 'buffet',
+        tableId: 't1',
+        tableName: 'Bàn 1',
+        items: [],
+        status: 'pending',
+      });
+      expect(pushRes.ok).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -135,12 +135,14 @@ function safeRemoveLocal(key: string): void {
 }
 
 function readEnvValue(name: 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY' | 'VITE_FNB_WORKSPACE'): string {
-  try {
-    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    return env?.[name]?.trim() || '';
-  } catch {
-    return '';
+  // Trong môi trường test Vitest (Node), ưu tiên giá trị stub trong process.env nếu có
+  if (typeof process !== 'undefined' && process.env && Object.prototype.hasOwnProperty.call(process.env, name)) {
+    return (process.env[name] || '').trim();
   }
+  // Phải truy cập trực tiếp từng khóa tĩnh để Vite thay thế đúng khi build production
+  if (name === 'VITE_SUPABASE_URL') return (import.meta.env.VITE_SUPABASE_URL || '').trim();
+  if (name === 'VITE_SUPABASE_ANON_KEY') return (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  return (import.meta.env.VITE_FNB_WORKSPACE || '').trim();
 }
 
 /**
