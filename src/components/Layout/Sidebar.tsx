@@ -2,7 +2,6 @@ import React from 'react';
 import {
   BarChart3,
   BookOpen,
-  ChefHat,
   Package,
   RefreshCw,
   Settings,
@@ -47,12 +46,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return (
       <aside className="flex w-[224px] xl:w-[244px] shrink-0 flex-col bg-[#1E1B18] text-[#F7F5F0] h-screen sticky top-0 border-r border-black/10 select-none">
         <div className="px-5 pt-5 pb-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#D95D39] flex items-center justify-center shadow-lg shadow-[#D95D39]/25 shrink-0">
-            <ChefHat className="w-5 h-5 text-white" />
-          </div>
+          <img
+            src="./icon-192.png"
+            alt="FnB App"
+            className="w-10 h-10 rounded-xl shadow-lg shadow-[#D4AF37]/25 ring-1 ring-[#D4AF37]/45 shrink-0 object-cover"
+          />
           <div className="min-w-0">
             <div className="font-extrabold text-[17px] tracking-tight leading-tight text-white">
-              F&amp;B App
+              <span className="text-[#F3CF6B]">FnB</span> App
             </div>
             <div className="text-[11px] text-[#B8AFA2] truncate">{storeName}</div>
           </div>

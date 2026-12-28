@@ -3,7 +3,7 @@ import { BusinessModelId, QrOrderRequest, StoreState } from '../types/fnb';
 
 // Mã SQL tạo bảng + RLS chạy thử + Realtime trên Supabase (sao chép 1 chạm trong CloudSyncModal)
 export const SUPABASE_SCHEMA_SQL = `-- =====================================================================
--- F&B App — Schema Supabase miễn phí (Free Tier) để đồng bộ thời gian thực
+-- FnB App — Schema Supabase miễn phí (Free Tier) để đồng bộ thời gian thực
 -- Chạy 1 lần duy nhất trong Supabase Dashboard -> SQL Editor -> New Query
 -- =====================================================================
 

@@ -135,7 +135,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({ order, set
 
             <div className="text-center mt-4 pt-3 border-t border-dashed border-[#C8C0B4] text-[11px] text-[#665E55]">
               <div>Cảm ơn quý khách &amp; hẹn gặp lại!</div>
-              <div className="text-[10px] mt-0.5">In từ F&amp;B App (0đ)</div>
+              <div className="text-[10px] mt-0.5">In từ FnB App (0đ)</div>
             </div>
           </div>
         </div>

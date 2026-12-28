@@ -1,4 +1,4 @@
-// Định nghĩa kiểu dữ liệu cốt lõi cho hệ thống F&B App
+// Định nghĩa kiểu dữ liệu cốt lõi cho hệ thống FnB App
 
 export type BusinessModelId =
   | 'buffet'

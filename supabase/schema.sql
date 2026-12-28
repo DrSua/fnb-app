@@ -1,5 +1,5 @@
 -- =====================================================================
--- F&B App — Schema Supabase miễn phí (Free Tier) để đồng bộ thời gian thực
+-- FnB App — Schema Supabase miễn phí (Free Tier) để đồng bộ thời gian thực
 -- Chạy 1 lần duy nhất trong Supabase Dashboard -> SQL Editor -> New Query
 -- (Thuần tạo mới, an toàn để chạy lại nhiều lần, không có lệnh DROP)
 -- =====================================================================

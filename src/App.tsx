@@ -193,7 +193,7 @@ function PosApplication() {
     if (canNativeInstall) {
       void triggerNativeInstall().then((outcome) => {
         if (outcome === 'accepted') {
-          showGlobalToast('Đang cài đặt F&B App lên màn hình chính...');
+          showGlobalToast('Đang cài đặt FnB App lên màn hình chính...');
           setInstallPopupState({ open: false, manual: false });
         } else if (outcome === 'unavailable') {
           setInstallPopupState({ open: true, manual: true });
@@ -932,23 +932,32 @@ function PosApplication() {
           isMobileLayout ? 'px-3.5 py-2.5 pt-safe' : 'px-4 sm:px-6 py-3'
         } flex items-center justify-between gap-2 shrink-0`}
       >
-        <div className="min-w-0">
-          <h1
-            className={`font-extrabold ${
-              isMobileLayout ? 'text-[16px]' : 'text-[17px] sm:text-[19px]'
-            } tracking-tight text-[#1E1B18] truncate`}
-          >
-            {tabTitles[activeTab]}
-          </h1>
-          <div className="text-[11px] text-[#665E55] truncate flex items-center gap-1">
-            <span>{model.emoji}</span>
-            <span className="font-semibold text-[#1E1B18] truncate">{state.settings.storeName}</span>
-            {!isMobileLayout && (
-              <>
-                <span className="hidden sm:inline">•</span>
-                <span className="hidden sm:inline truncate">{model.costingBadge}</span>
-              </>
-            )}
+        <div className="flex items-center gap-2.5 min-w-0">
+          {isMobileLayout && (
+            <img
+              src="./icon-192.png"
+              alt="FnB App"
+              className="w-8 h-8 rounded-xl ring-1 ring-[#D4AF37]/45 shadow-sm shrink-0 object-cover"
+            />
+          )}
+          <div className="min-w-0">
+            <h1
+              className={`font-extrabold ${
+                isMobileLayout ? 'text-[16px]' : 'text-[17px] sm:text-[19px]'
+              } tracking-tight text-[#1E1B18] truncate`}
+            >
+              {tabTitles[activeTab]}
+            </h1>
+            <div className="text-[11px] text-[#665E55] truncate flex items-center gap-1">
+              <span>{model.emoji}</span>
+              <span className="font-semibold text-[#1E1B18] truncate">{state.settings.storeName}</span>
+              {!isMobileLayout && (
+                <>
+                  <span className="hidden sm:inline">•</span>
+                  <span className="hidden sm:inline truncate">{model.costingBadge}</span>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -979,7 +988,7 @@ function PosApplication() {
               className={`inline-flex items-center gap-1 ${
                 isMobileLayout ? 'p-2 text-[11px]' : 'px-2.5 py-2 text-[11.5px]'
               } rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white font-bold transition-colors`}
-              title="Cài đặt F&B App lên màn hình chính"
+              title="Cài đặt FnB App lên màn hình chính"
               aria-label="Cài App"
             >
               <Download className="w-3.5 h-3.5" />

@@ -30,20 +30,27 @@ export const ModelOnboardingModal: React.FC<ModelOnboardingModalProps> = ({
         } rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto flex flex-col`}
       >
         {/* Header */}
-        <div className={`bg-[#1E1B18] text-white ${isMobileLayout ? 'px-4 py-3.5' : 'px-6 py-5'} flex items-start justify-between gap-3 shrink-0`}>
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D95D39]/25 border border-[#D95D39]/50 text-[#FFB49A] text-[10.5px] font-semibold mb-1.5">
-              <Sparkles className="w-3 h-3" />
-              Chọn mô hình kinh doanh ({BUSINESS_MODELS.length} mô hình)
+        <div className={`bg-[#14110E] text-white ${isMobileLayout ? 'px-4 py-3.5' : 'px-6 py-5'} flex items-start justify-between gap-3 shrink-0`}>
+          <div className="flex items-start gap-3">
+            <img
+              src="./icon-192.png"
+              alt="FnB App"
+              className="w-10 h-10 rounded-xl ring-1 ring-[#D4AF37]/45 shadow-md shadow-[#D4AF37]/20 shrink-0 object-cover mt-0.5"
+            />
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/45 text-[#F3CF6B] text-[10.5px] font-semibold mb-1.5">
+                <Sparkles className="w-3 h-3" />
+                Chọn mô hình kinh doanh ({BUSINESS_MODELS.length} mô hình)
+              </div>
+              <h2 className={`${isMobileLayout ? 'text-[16px]' : 'text-xl sm:text-2xl'} font-extrabold tracking-tight leading-snug`}>
+                <span className="text-[#F3CF6B]">FnB</span> App tự tối ưu giao diện &amp; giá vốn theo mô hình
+              </h2>
+              {!isMobileLayout && (
+                <p className="text-[13px] text-[#C8C0B4] mt-1">
+                  Mỗi mô hình được nạp sẵn công thức định lượng (BOM), đơn vị quy đổi, cảnh báo hao hụt và dữ liệu mẫu sát thực tế Việt Nam.
+                </p>
+              )}
             </div>
-            <h2 className={`${isMobileLayout ? 'text-[16px]' : 'text-xl sm:text-2xl'} font-extrabold tracking-tight leading-snug`}>
-              F&amp;B App tự tối ưu giao diện &amp; giá vốn theo mô hình
-            </h2>
-            {!isMobileLayout && (
-              <p className="text-[13px] text-[#C8C0B4] mt-1">
-                Mỗi mô hình được nạp sẵn công thức định lượng (BOM), đơn vị quy đổi, cảnh báo hao hụt và dữ liệu mẫu sát thực tế Việt Nam.
-              </p>
-            )}
           </div>
           {allowClose && (
             <button

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Download, QrCode, Smartphone, Wifi, X } from 'lucide-react';
+import { Check, Copy, Download, QrCode, Wifi, X } from 'lucide-react';
 import { generateQrDataUrl, getAppBaseUrl } from '../../utils/qrCode';
 
 interface MobileConnectModalProps {
@@ -59,11 +59,13 @@ export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({
       <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-5 py-4 bg-[#1E1B18] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#D95D39] flex items-center justify-center">
-              <Smartphone className="w-5 h-5" />
-            </div>
+            <img
+              src="./icon-192.png"
+              alt="FnB App"
+              className="w-9 h-9 rounded-xl ring-1 ring-[#D4AF37]/45 shadow-sm shrink-0 object-cover"
+            />
             <div>
-              <h3 className="font-bold text-[16px] leading-tight">Mở F&amp;B App trên điện thoại</h3>
+              <h3 className="font-bold text-[16px] leading-tight">Mở <span className="text-[#F3CF6B]">FnB</span> App trên điện thoại</h3>
               <p className="text-[11px] text-[#C8C0B4]">Quét mã QR để test &amp; cài thành App thật (PWA)</p>
             </div>
           </div>

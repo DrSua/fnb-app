@@ -44,7 +44,7 @@ export const PwaInstallPopup: React.FC<PwaInstallPopupProps> = ({
     const outcome = await onInstallNative();
     setInstalling(false);
     if (outcome === 'accepted') {
-      onInstalledToast('Đang cài đặt F&B App lên màn hình chính...');
+      onInstalledToast('Đang cài đặt FnB App lên màn hình chính...');
       onDismiss();
     } else if (outcome === 'dismissed') {
       onDismiss();
@@ -64,19 +64,19 @@ export const PwaInstallPopup: React.FC<PwaInstallPopupProps> = ({
   const card = (
     <div
       role="dialog"
-      aria-label="Cài đặt F&B App"
+      aria-label="Cài đặt FnB App"
       className="w-full max-w-[420px] bg-white rounded-3xl border border-[#E5E0D7] shadow-[0_18px_48px_rgba(30,27,24,0.28)] overflow-hidden"
     >
       {/* Thanh tiêu đề giống app-store bottom sheet trên Chrome */}
       <div className="px-4 pt-4 pb-3 flex items-start gap-3">
         <img
           src="./icon-192.png"
-          alt="F&B App"
-          className="w-12 h-12 rounded-2xl shadow-sm shrink-0 border border-[#E5E0D7]"
+          alt="FnB App"
+          className="w-12 h-12 rounded-2xl shadow-md shadow-[#D4AF37]/25 shrink-0 ring-1 ring-[#D4AF37]/50 object-cover"
         />
         <div className="flex-1 min-w-0">
           <div className="font-extrabold text-[15.5px] text-[#1E1B18] leading-tight">
-            Cài đặt F&amp;B App
+            Cài đặt <span className="text-[#9E7318]">FnB</span> App
           </div>
           <div className="text-[11.5px] text-[#665E55] mt-0.5">
             App quản lý bán hàng • Mở toàn màn hình
@@ -113,7 +113,7 @@ export const PwaInstallPopup: React.FC<PwaInstallPopupProps> = ({
               type="button"
               disabled={installing}
               onClick={() => void handleNativeClick()}
-              className="flex-1 py-2.5 px-4 rounded-2xl bg-[#D95D39] hover:bg-[#BF4A27] disabled:opacity-70 text-white text-[13.5px] font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+              className="flex-1 py-2.5 px-4 rounded-2xl bg-[#14110E] hover:bg-[#2A2319] disabled:opacity-70 text-[#F3CF6B] border border-[#D4AF37]/40 text-[13.5px] font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
             >
               <Download className="w-4 h-4" />
               {installing ? 'Đang mở cài đặt...' : 'Cài đặt App ngay'}
@@ -202,12 +202,12 @@ export const PwaInstallPopup: React.FC<PwaInstallPopupProps> = ({
                 <>
                   <div className="font-bold text-[#1E1B18]">Cài App trên Chrome / Edge máy tính</div>
                   <p>
-                    Bấm biểu tượng <strong>cài đặt ứng dụng</strong> (hình màn hình có mũi tên ↓) ở cuối thanh địa chỉ, hoặc menu <strong>⋮ → Lưu và chia sẻ → Cài đặt F&amp;B App</strong>.
+                    Bấm biểu tượng <strong>cài đặt ứng dụng</strong> (hình màn hình có mũi tên ↓) ở cuối thanh địa chỉ, hoặc menu <strong>⋮ → Lưu và chia sẻ → Cài đặt FnB App</strong>.
                   </p>
                 </>
               )}
               <p className="text-[11px] text-[#8C8276]">
-                Nếu trước đó anh đã cài rồi, có thể mở thẳng từ biểu tượng <strong>F&amp;B App</strong> trên màn hình chính.
+                Nếu trước đó anh đã cài rồi, có thể mở thẳng từ biểu tượng <strong>FnB App</strong> trên màn hình chính.
               </p>
             </div>
             <button

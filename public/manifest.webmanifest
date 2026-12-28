@@ -1,16 +1,16 @@
 {
   "id": "./",
-  "name": "F&B App — Quản lý bán hàng & Giá vốn",
-  "short_name": "F&B App",
+  "name": "FnB App — Quản lý bán hàng & Giá vốn",
+  "short_name": "FnB App",
   "lang": "vi",
-  "description": "Ứng dụng quản lý bán hàng POS, kho nguyên liệu, QR gọi món 4G/5G & tính giá vốn chuyên nghiệp cho quán F&B",
+  "description": "Ứng dụng quản lý bán hàng POS, kho nguyên liệu, QR gọi món 4G/5G & tính giá vốn chuyên nghiệp cho quán FnB",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
   "background_color": "#F7F5F0",
-  "theme_color": "#1E1B18",
+  "theme_color": "#14110E",
   "categories": ["business", "food", "finance", "productivity"],
   "icons": [
     {
@@ -38,14 +38,14 @@
       "sizes": "540x960",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Bán hàng POS & theo dõi lãi gộp ngay trên điện thoại"
+      "label": "FnB App — Bán hàng POS & theo dõi lãi gộp ngay trên điện thoại"
     },
     {
       "src": "./screenshot-desktop.png",
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Dashboard bán hàng, giá vốn & đơn QR đồng bộ Cloud"
+      "label": "FnB App — Dashboard bán hàng, giá vốn & đơn QR đồng bộ Cloud"
     }
   ]
 }

@@ -1,8 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#D95D39" />
-  <circle cx="256" cy="256" r="196" fill="#BF4A27" opacity="0.35" />
-  <g fill="#FFFFFF">
-    <path d="M174 236c-29 0-52-23-52-52 0-26 19-48 44-51 11-29 39-50 72-50 18 0 35 6 48 17 11-6 23-9 36-9 40 0 72 32 72 72 0 12-3 24-9 34 3 9 5 18 5 28 0 29-23 52-52 52v52c0 18-14 32-32 32H206c-18 0-32-14-32-32v-93z" />
-    <rect x="174" y="346" width="164" height="32" rx="16" />
-  </g>
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#332814" />
+      <stop offset="65%" stop-color="#191511" />
+      <stop offset="100%" stop-color="#110E0B" />
+    </radialGradient>
+    <linearGradient id="goldMain" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FAE392" />
+      <stop offset="48%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#9A6F14" />
+    </linearGradient>
+    <linearGradient id="goldSoft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF0B8" />
+      <stop offset="100%" stop-color="#C89B22" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGlow)" />
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="url(#goldMain)" stroke-opacity="0.28" stroke-width="4" />
+  <!-- Đỉnh chuông úp (cloche) mạ vàng -->
+  <circle cx="256" cy="148" r="22" fill="url(#goldSoft)" />
+  <path d="M256 176c-88 0-156 62-160 144h320c-4-82-72-144-160-144zm0 34c54 0 100 32 117 78h-30c-16-30-50-48-87-48-40 0-76 20-90 54h-22c14-50 58-84 112-84z" fill="url(#goldMain)" />
+  <!-- Đế khay phục vụ -->
+  <rect x="82" y="338" width="348" height="24" rx="12" fill="url(#goldMain)" />
+  <!-- Ngôi sao sáng tinh tế -->
+  <path d="M358 124l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="url(#goldSoft)" />
 </svg>

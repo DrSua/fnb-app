@@ -1,5 +1,5 @@
-// Service worker (chỉ đăng ký ở bản production) giúp cài F&B App thành Web App / WebAPK và mở nhanh kể cả khi mất mạng
-const CACHE_NAME = 'fnb-app-shell-v2';
+// Service worker (chỉ đăng ký ở bản production) giúp cài FnB App thành Web App / WebAPK và mở nhanh kể cả khi mất mạng
+const CACHE_NAME = 'fnb-app-shell-v3';
 const PRECACHE_ASSETS = [
   './',
   './index.html',

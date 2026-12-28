@@ -73,7 +73,7 @@ class LocalStorageRepository implements DataRepository {
   exportBackupJson(state: StoreState): string {
     return JSON.stringify(
       {
-        app: 'F&B App',
+        app: 'FnB App',
         version: '2.0',
         exportedAt: new Date().toISOString(),
         data: state,
@@ -87,7 +87,7 @@ class LocalStorageRepository implements DataRepository {
     const parsed = JSON.parse(json) as { data?: StoreState } | StoreState;
     const candidate = 'data' in parsed && parsed.data ? parsed.data : (parsed as StoreState);
     if (!candidate || !candidate.modelId || !Array.isArray(candidate.menuItems) || !Array.isArray(candidate.ingredients)) {
-      throw new Error('File sao lưu không đúng định dạng F&B App.');
+      throw new Error('File sao lưu không đúng định dạng FnB App.');
     }
     this.saveModelState(candidate);
     this.setActiveModelId(candidate.modelId);
