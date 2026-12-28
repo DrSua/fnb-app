@@ -163,21 +163,21 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className={`grid grid-cols-2 ${isMobileLayout ? 'gap-2.5' : 'lg:grid-cols-5 gap-3'}`}>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
           <div className="text-[11.5px] font-semibold text-[#665E55]">Doanh thu thuần</div>
-          <div className="text-xl font-black text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.revenue)}</div>
+          <div className="text-xl font-black text-[#1E1B18] mt-1 tabular-nums">{formatCompactVnd(kpi.revenue)}</div>
           <div className="text-[11px] text-[#8C8276] mt-0.5 tabular-nums">
             {kpi.orderCount} đơn • {kpi.pax} khách
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
           <div className="text-[11.5px] font-semibold text-[#665E55]">Giá vốn thực tế (COGS)</div>
-          <div className="text-xl font-black text-[#1E1B18] mt-1 tabular-nums">{formatVnd(kpi.totalCogs)}</div>
+          <div className="text-xl font-black text-[#1E1B18] mt-1 tabular-nums">{formatCompactVnd(kpi.totalCogs)}</div>
           <div className={`text-[11px] font-bold mt-0.5 ${fcHealthy ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'}`}>
             Food Cost: {formatPercent(kpi.foodCostPercent)}
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4">
           <div className="text-[11.5px] font-semibold text-[#665E55]">Phí sàn giao hàng</div>
-          <div className="text-xl font-black text-[#C93B3B] mt-1 tabular-nums">{formatVnd(kpi.commission)}</div>
+          <div className="text-xl font-black text-[#C93B3B] mt-1 tabular-nums">{formatCompactVnd(kpi.commission)}</div>
           <div className="text-[11px] text-[#8C8276] mt-0.5">
             {kpi.revenue > 0 ? formatPercent((kpi.commission / kpi.revenue) * 100) : '0%'} doanh thu
           </div>

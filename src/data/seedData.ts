@@ -778,7 +778,19 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
     const grossProfit = fin.finalTotal - totalCogs;
     const netContribution = fin.finalTotal - fin.commissionAmount - totalCogs;
 
-    const createdAt = isoMinutesAgo(seed.minutesAgo);
+    const demoBranches = [
+      { id: 'cn1', name: 'Chi nhánh 1 (Trung tâm)' },
+      { id: 'cn2', name: 'Chi nhánh 2 (Thảo Điền)' },
+    ];
+    const demoStaff = ['Minh Anh', 'Hoàng Nam', 'Thu Hà'];
+    const branchObj = demoBranches[idx % demoBranches.length];
+    const staffName = demoStaff[idx % demoStaff.length];
+    const seededPayment = idx % 3 === 2 ? 'card_ewallet' : seed.paymentMethod;
+    // Giữ phần lớn đơn trong hôm nay, 1–2 đơn cuối ở hôm qua để tính % tăng/giảm trực quan
+    const createdAt =
+      idx >= bp.sampleOrders.length - 2 && bp.sampleOrders.length >= 4
+        ? isoMinutesAgo(seed.minutesAgo + 24 * 60)
+        : isoMinutesAgo(seed.minutesAgo);
     const orderCode = `HD${String(101 + idx)}`;
     const qNum = queue++;
 
@@ -791,6 +803,9 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
       orderType: channel.orderType,
       channelId: channel.id,
       channelName: channel.name,
+      branchId: branchObj.id,
+      branchName: branchObj.name,
+      staffName,
       tableName: seed.tableName,
       pax: seed.pax,
       items: cartItems,
@@ -802,9 +817,9 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
       totalCogs,
       grossProfit,
       netContribution,
-      paymentMethod: seed.paymentMethod,
-      cashReceived: seed.paymentMethod === 'cash' ? fin.finalTotal : undefined,
-      changeAmount: seed.paymentMethod === 'cash' ? 0 : undefined,
+      paymentMethod: seededPayment,
+      cashReceived: seededPayment === 'cash' ? fin.finalTotal : undefined,
+      changeAmount: seededPayment === 'cash' ? 0 : undefined,
       status: 'completed',
       deductions: fin.deductions,
     });
@@ -890,7 +905,16 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
 
   return {
     modelId,
-    settings,
+    settings: {
+      ...settings,
+      branches: settings.branches ?? [
+        { id: 'cn1', name: 'Chi nhánh 1 (Trung tâm)' },
+        { id: 'cn2', name: 'Chi nhánh 2 (Thảo Điền)' },
+      ],
+      staffList: settings.staffList ?? ['Minh Anh', 'Hoàng Nam', 'Thu Hà'],
+      activeBranchId: settings.activeBranchId ?? 'cn1',
+      activeStaffName: settings.activeStaffName ?? 'Minh Anh',
+    },
     ingredients,
     menuItems,
     tables,

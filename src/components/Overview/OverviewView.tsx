@@ -1,0 +1,608 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Building2,
+  Calendar,
+  Eye,
+  EyeOff,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import { BusinessModelMeta, Order, StoreState } from '../../types/fnb';
+import { isBuffetServiceActive } from '../../engine/calculations';
+import { formatCompactVnd, formatPercent } from '../../utils/format';
+import { DonutChartCard, DonutSlice, HourlyLineChartCard, HourlyPoint } from './OverviewCharts';
+
+type DatePreset = 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+
+interface OverviewViewProps {
+  state: StoreState;
+  model: BusinessModelMeta;
+  isMobileLayout?: boolean;
+}
+
+const HIDE_PROFIT_KEY = 'fnb_hide_overview_profit';
+const PALETTE = ['#D4AF37', '#14110E', '#1F7A5A', '#D95D39', '#2563EB', '#7B3458', '#C87F0E'];
+
+function startOfDay(d: Date): Date {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+function endOfDay(d: Date): Date {
+  const x = new Date(d);
+  x.setHours(23, 59, 59, 999);
+  return x;
+}
+
+function toDateInput(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function countBuffetTickets(orders: Order[]): number {
+  let tickets = 0;
+  for (const o of orders) {
+    for (const item of o.items) {
+      if (item.isBuffetPackage) tickets += item.quantity;
+    }
+  }
+  return tickets;
+}
+
+function formatDayShort(d: Date): string {
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export const OverviewView: React.FC<OverviewViewProps> = ({
+  state,
+  isMobileLayout = false,
+}) => {
+  const now = new Date();
+  const [datePreset, setDatePreset] = useState<DatePreset>('today');
+  const [customFrom, setCustomFrom] = useState<string>(() => toDateInput(now));
+  const [customTo, setCustomTo] = useState<string>(() => toDateInput(now));
+  const [branchId, setBranchId] = useState<string>('all');
+  const [hideProfit, setHideProfit] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(HIDE_PROFIT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [dailyMetric, setDailyMetric] = useState<'revenue' | 'orders' | 'tickets'>('revenue');
+  const [activeSlide, setActiveSlide] = useState<number>(0);
+  const carouselRef = useRef<HTMLDivElement>(null);
+
+  const toggleHideProfit = () => {
+    setHideProfit((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(HIDE_PROFIT_KEY, next ? '1' : '0');
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn localStorage
+      }
+      return next;
+    });
+  };
+
+  const branches = useMemo(() => {
+    if (state.settings.branches && state.settings.branches.length > 0) {
+      return state.settings.branches;
+    }
+    return [{ id: 'cn1', name: 'Chi nhánh chính' }];
+  }, [state.settings.branches]);
+
+  const branchNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const b of branches) map.set(b.id, b.name);
+    return map;
+  }, [branches]);
+
+  const isBuffetActive = isBuffetServiceActive(state);
+
+  // Tính khoảng thời gian đang xem & kỳ trước để so sánh % tăng/giảm
+  const range = useMemo(() => {
+    const today = startOfDay(new Date());
+    if (datePreset === 'today') {
+      const prevStart = new Date(today);
+      prevStart.setDate(prevStart.getDate() - 1);
+      return {
+        start: today,
+        end: endOfDay(today),
+        prevStart,
+        prevEnd: endOfDay(prevStart),
+        compareLabel: 'so với hôm qua',
+      };
+    }
+    if (datePreset === 'yesterday') {
+      const s = new Date(today);
+      s.setDate(s.getDate() - 1);
+      const prevStart = new Date(s);
+      prevStart.setDate(prevStart.getDate() - 1);
+      return {
+        start: s,
+        end: endOfDay(s),
+        prevStart,
+        prevEnd: endOfDay(prevStart),
+        compareLabel: 'so với hôm trước',
+      };
+    }
+    if (datePreset === 'this_month') {
+      const s = new Date(today.getFullYear(), today.getMonth(), 1);
+      const prevS = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const prevE = endOfDay(new Date(today.getFullYear(), today.getMonth(), 0));
+      return {
+        start: s,
+        end: endOfDay(today),
+        prevStart: prevS,
+        prevEnd: prevE,
+        compareLabel: 'so với tháng trước',
+      };
+    }
+    if (datePreset === 'last_month') {
+      const s = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const e = endOfDay(new Date(today.getFullYear(), today.getMonth(), 0));
+      const prevS = new Date(today.getFullYear(), today.getMonth() - 2, 1);
+      const prevE = endOfDay(new Date(today.getFullYear(), today.getMonth() - 1, 0));
+      return {
+        start: s,
+        end: e,
+        prevStart: prevS,
+        prevEnd: prevE,
+        compareLabel: 'so với tháng trước nữa',
+      };
+    }
+    const parsedFrom = customFrom ? startOfDay(new Date(customFrom)) : today;
+    const parsedTo = customTo ? endOfDay(new Date(customTo)) : endOfDay(today);
+    const spanMs = Math.max(86400000, parsedTo.getTime() - parsedFrom.getTime());
+    const prevStart = new Date(parsedFrom.getTime() - spanMs);
+    const prevEnd = new Date(parsedFrom.getTime() - 1);
+    return {
+      start: parsedFrom,
+      end: parsedTo,
+      prevStart,
+      prevEnd,
+      compareLabel: 'so với kỳ trước',
+    };
+  }, [datePreset, customFrom, customTo]);
+
+  const completedOrders = useMemo(
+    () => state.orders.filter((o) => o.status === 'completed'),
+    [state.orders]
+  );
+
+  const filterOrderByBranch = (o: Order) => {
+    if (branchId === 'all') return true;
+    return (o.branchId || 'cn1') === branchId;
+  };
+
+  const currentOrders = useMemo(() => {
+    const startMs = range.start.getTime();
+    const endMs = range.end.getTime();
+    return completedOrders.filter((o) => {
+      const ts = new Date(o.createdAt).getTime();
+      return ts >= startMs && ts <= endMs && filterOrderByBranch(o);
+    });
+  }, [completedOrders, range, branchId]);
+
+  const prevOrders = useMemo(() => {
+    const startMs = range.prevStart.getTime();
+    const endMs = range.prevEnd.getTime();
+    return completedOrders.filter((o) => {
+      const ts = new Date(o.createdAt).getTime();
+      return ts >= startMs && ts <= endMs && filterOrderByBranch(o);
+    });
+  }, [completedOrders, range, branchId]);
+
+  const revenue = currentOrders.reduce((s, o) => s + o.finalTotal, 0);
+  const profit = currentOrders.reduce((s, o) => s + o.netContribution, 0);
+  const orderCount = currentOrders.length;
+  const buffetTickets = countBuffetTickets(currentOrders);
+  const profitMargin = revenue > 0 ? (profit / revenue) * 100 : 0;
+
+  const prevRevenue = prevOrders.reduce((s, o) => s + o.finalTotal, 0);
+  const deltaPct =
+    prevRevenue > 0 ? ((revenue - prevRevenue) / prevRevenue) * 100 : revenue > 0 ? 100 : 0;
+  const isUp = deltaPct >= 0;
+
+  // 1. Biểu đồ tròn theo ngày (Doanh thu / Số đơn / Số vé)
+  const dailySlices: DonutSlice[] = useMemo(() => {
+    const bucket = new Map<string, { label: string; revenue: number; orders: number; tickets: number }>();
+    for (const o of currentOrders) {
+      const d = new Date(o.createdAt);
+      const key = toDateInput(d);
+      const prev = bucket.get(key) ?? { label: formatDayShort(d), revenue: 0, orders: 0, tickets: 0 };
+      prev.revenue += o.finalTotal;
+      prev.orders += 1;
+      for (const item of o.items) {
+        if (item.isBuffetPackage) prev.tickets += item.quantity;
+      }
+      bucket.set(key, prev);
+    }
+    return Array.from(bucket.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v], i) => ({
+        id: k,
+        label: v.label,
+        value: dailyMetric === 'revenue' ? v.revenue : dailyMetric === 'orders' ? v.orders : v.tickets,
+        color: PALETTE[i % PALETTE.length],
+      }));
+  }, [currentOrders, dailyMetric]);
+
+  // 2. Biểu đồ tròn doanh thu theo chi nhánh
+  const branchSlices: DonutSlice[] = useMemo(() => {
+    const bucket = new Map<string, { label: string; revenue: number; orders: number }>();
+    for (const o of currentOrders) {
+      const bid = o.branchId || 'cn1';
+      const label = o.branchName || branchNameMap.get(bid) || 'Chi nhánh chính';
+      const prev = bucket.get(bid) ?? { label, revenue: 0, orders: 0 };
+      prev.revenue += o.finalTotal;
+      prev.orders += 1;
+      bucket.set(bid, prev);
+    }
+    return Array.from(bucket.entries()).map(([id, v], i) => ({
+      id,
+      label: v.label,
+      value: v.revenue,
+      subLabel: `${v.orders} đơn`,
+      color: PALETTE[i % PALETTE.length],
+    }));
+  }, [currentOrders, branchNameMap]);
+
+  // 3. Biểu đồ đường doanh thu / số đơn theo giờ (08h -> 22h)
+  const hourlyPoints: HourlyPoint[] = useMemo(() => {
+    const pts: HourlyPoint[] = [];
+    for (let h = 8; h <= 22; h++) {
+      pts.push({ hour: h, label: `${String(h).padStart(2, '0')}h`, revenue: 0, orders: 0 });
+    }
+    for (const o of currentOrders) {
+      const hr = new Date(o.createdAt).getHours();
+      const clamped = Math.max(8, Math.min(22, hr));
+      const p = pts[clamped - 8];
+      if (p) {
+        p.revenue += o.finalTotal;
+        p.orders += 1;
+      }
+    }
+    return pts;
+  }, [currentOrders]);
+
+  // 4. Báo cáo doanh thu theo nhân viên
+  const staffSlices: DonutSlice[] = useMemo(() => {
+    const bucket = new Map<string, { revenue: number; orders: number }>();
+    for (const o of currentOrders) {
+      const name = o.staffName || 'Thu ngân 1';
+      const prev = bucket.get(name) ?? { revenue: 0, orders: 0 };
+      prev.revenue += o.finalTotal;
+      prev.orders += 1;
+      bucket.set(name, prev);
+    }
+    return Array.from(bucket.entries())
+      .sort((a, b) => b[1].revenue - a[1].revenue)
+      .map(([name, v], i) => ({
+        id: name,
+        label: name,
+        value: v.revenue,
+        subLabel: `${v.orders} đơn`,
+        color: PALETTE[i % PALETTE.length],
+      }));
+  }, [currentOrders]);
+
+  // 5. Biểu đồ tròn doanh thu theo ngành hàng
+  const categorySlices: DonutSlice[] = useMemo(() => {
+    const menuCatMap = new Map<string, string>();
+    for (const m of state.menuItems) menuCatMap.set(m.id, m.category);
+
+    const bucket = new Map<string, number>();
+    for (const o of currentOrders) {
+      for (const item of o.items) {
+        const cat = menuCatMap.get(item.menuItemId) || (item.isBuffetPackage ? 'Combo Buffet' : 'Món khác');
+        bucket.set(cat, (bucket.get(cat) ?? 0) + item.unitPrice * item.quantity);
+      }
+    }
+    return Array.from(bucket.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([cat, rev], i) => ({
+        id: cat,
+        label: cat,
+        value: rev,
+        color: PALETTE[i % PALETTE.length],
+      }));
+  }, [currentOrders, state.menuItems]);
+
+  // 6. Biểu đồ tròn hình thức thanh toán (Chuyển khoản, Tiền mặt, Cà thẻ)
+  const paymentSlices: DonutSlice[] = useMemo(() => {
+    const bucket = { vietqr: 0, cash: 0, card_ewallet: 0 };
+    for (const o of currentOrders) {
+      bucket[o.paymentMethod] = (bucket[o.paymentMethod] ?? 0) + o.finalTotal;
+    }
+    return [
+      { id: 'vietqr', label: 'Chuyển khoản', value: bucket.vietqr, color: '#1F7A5A' },
+      { id: 'cash', label: 'Tiền mặt', value: bucket.cash, color: '#D4AF37' },
+      { id: 'card_ewallet', label: 'Cà thẻ / Ví', value: bucket.card_ewallet, color: '#14110E' },
+    ];
+  }, [currentOrders]);
+
+  const showTicketsTab = isBuffetActive || buffetTickets > 0;
+  const cardWidthClass = isMobileLayout
+    ? 'w-[calc(100%-6px)] shrink-0 snap-center'
+    : 'w-[calc(50%-6px)] xl:w-[calc(33.333%-8px)] shrink-0 snap-start';
+
+  const handleScroll = () => {
+    const el = carouselRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const idx = Math.round(el.scrollLeft / (el.clientWidth * 0.92));
+    setActiveSlide(Math.max(0, Math.min(5, idx)));
+  };
+
+  const scrollToSlide = (idx: number) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const child = el.children[idx] as HTMLElement | undefined;
+    child?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    setActiveSlide(idx);
+  };
+
+  return (
+    <div className="space-y-3.5">
+      {/* 1. Hai ô lọc trên cùng: Ngày & Chi nhánh */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="relative bg-white rounded-2xl border border-[#E5E0D7] px-3 py-2 flex items-center gap-2 shadow-sm">
+          <Calendar className="w-4 h-4 text-[#B5891B] shrink-0" />
+          <select
+            value={datePreset}
+            onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+            className="w-full bg-transparent text-[12.5px] font-extrabold text-[#1E1B18] focus:outline-none truncate"
+            aria-label="Chọn khoảng ngày"
+          >
+            <option value="today">Hôm nay</option>
+            <option value="yesterday">Hôm qua</option>
+            <option value="this_month">Tháng này</option>
+            <option value="last_month">Tháng trước</option>
+            <option value="custom">Tùy chọn ngày...</option>
+          </select>
+        </div>
+
+        <div className="relative bg-white rounded-2xl border border-[#E5E0D7] px-3 py-2 flex items-center gap-2 shadow-sm">
+          <Building2 className="w-4 h-4 text-[#1F7A5A] shrink-0" />
+          <select
+            value={branchId}
+            onChange={(e) => setBranchId(e.target.value)}
+            className="w-full bg-transparent text-[12.5px] font-extrabold text-[#1E1B18] focus:outline-none truncate"
+            aria-label="Chọn chi nhánh"
+          >
+            <option value="all">Tất cả chi nhánh</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {datePreset === 'custom' && (
+        <div className="grid grid-cols-2 gap-2 bg-white rounded-2xl border border-[#E5E0D7] p-2.5">
+          <label className="text-[11px] font-bold text-[#665E55] flex flex-col gap-1">
+            Từ ngày
+            <input
+              type="date"
+              value={customFrom}
+              onChange={(e) => setCustomFrom(e.target.value)}
+              className="px-2.5 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] text-[12px] text-[#1E1B18]"
+            />
+          </label>
+          <label className="text-[11px] font-bold text-[#665E55] flex flex-col gap-1">
+            Đến ngày
+            <input
+              type="date"
+              value={customTo}
+              onChange={(e) => setCustomTo(e.target.value)}
+              className="px-2.5 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] text-[12px] text-[#1E1B18]"
+            />
+          </label>
+        </div>
+      )}
+
+      {/* 2. Hai ô KPI lớn: Trái (Doanh số bán) | Phải (Lợi nhuận có nút mắt ẩn/hiện) */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-3xl bg-[#14110E] text-white border border-[#D4AF37]/40 p-4 flex flex-col justify-between min-h-[144px] shadow-md">
+          <div className="text-[11px] font-bold text-[#C8C0B4] tabular-nums leading-snug">
+            <span>{orderCount} đơn hàng</span>
+            {showTicketsTab && (
+              <>
+                <span className="mx-1 text-[#D4AF37]">|</span>
+                <span className="text-[#F3CF6B]">{buffetTickets} vé buffet</span>
+              </>
+            )}
+          </div>
+          <div className="my-1.5">
+            <div className="text-[11px] uppercase tracking-wider text-[#B8AFA2] font-semibold">
+              Doanh số bán
+            </div>
+            <div className="text-[28px] sm:text-[34px] font-black text-[#F3CF6B] tabular-nums leading-none mt-1">
+              {formatCompactVnd(revenue)}
+            </div>
+          </div>
+          <div
+            className={`inline-flex items-center gap-1 text-[11px] font-bold tabular-nums ${
+              isUp ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
+            }`}
+          >
+            {isUp ? <TrendingUp className="w-3.5 h-3.5 shrink-0" /> : <TrendingDown className="w-3.5 h-3.5 shrink-0" />}
+            <span className="truncate">
+              {isUp ? '+' : ''}
+              {formatPercent(deltaPct, 1)} {range.compareLabel}
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-3xl bg-white border border-[#E5E0D7] p-4 flex flex-col justify-between min-h-[144px] shadow-sm">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11.5px] font-extrabold text-[#665E55] uppercase tracking-wider">
+              Lợi nhuận
+            </span>
+            <button
+              type="button"
+              onClick={toggleHideProfit}
+              className="p-1.5 rounded-xl bg-[#F7F5F0] hover:bg-[#EFECE6] text-[#1E1B18] transition-colors"
+              title={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
+              aria-label={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
+            >
+              {hideProfit ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+          <div className="my-1.5">
+            <div
+              className={`text-[28px] sm:text-[34px] font-black tabular-nums leading-none ${
+                hideProfit ? 'text-[#B8AFA2]' : profit >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'
+              }`}
+            >
+              {hideProfit ? '••••••' : formatCompactVnd(profit)}
+            </div>
+          </div>
+          <div className="text-[11.5px] font-bold text-[#665E55] tabular-nums">
+            {hideProfit ? (
+              <span>Tỷ suất: ••%</span>
+            ) : (
+              <span className={profitMargin >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'}>
+                Lợi nhuận: {formatPercent(profitMargin, 1)}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Dải 6 biểu đồ vuốt ngang */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-[14px] font-black text-[#1E1B18]">Báo cáo trực quan</h2>
+          <span className="text-[11px] font-semibold text-[#8C8276]">Vuốt ngang để xem 6 biểu đồ →</span>
+        </div>
+
+        <div
+          ref={carouselRef}
+          onScroll={handleScroll}
+          className="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1"
+        >
+          {/* Biểu đồ 1: Tròn theo ngày (Doanh thu / Số đơn / Số vé) */}
+          <div className={cardWidthClass}>
+            <DonutChartCard
+              title="Theo ngày"
+              subtitle={
+                dailyMetric === 'revenue'
+                  ? 'Doanh thu từng ngày'
+                  : dailyMetric === 'orders'
+                  ? 'Số đơn hàng từng ngày'
+                  : 'Số vé Buffet từng ngày'
+              }
+              slices={dailySlices}
+              centerLabel={dailyMetric === 'revenue' ? 'Doanh thu' : dailyMetric === 'orders' ? 'Tổng đơn' : 'Tổng vé'}
+              formatValue={
+                dailyMetric === 'revenue'
+                  ? (v) => formatCompactVnd(v)
+                  : (v) => `${Math.round(v)}`
+              }
+              headerRight={
+                <div className="inline-flex bg-[#F7F5F0] p-0.5 rounded-lg border border-[#E5E0D7]">
+                  <button
+                    type="button"
+                    onClick={() => setDailyMetric('revenue')}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      dailyMetric === 'revenue' ? 'bg-[#14110E] text-[#F3CF6B]' : 'text-[#665E55]'
+                    }`}
+                  >
+                    DT
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDailyMetric('orders')}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      dailyMetric === 'orders' ? 'bg-[#14110E] text-[#F3CF6B]' : 'text-[#665E55]'
+                    }`}
+                  >
+                    Đơn
+                  </button>
+                  {showTicketsTab && (
+                    <button
+                      type="button"
+                      onClick={() => setDailyMetric('tickets')}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        dailyMetric === 'tickets' ? 'bg-[#14110E] text-[#F3CF6B]' : 'text-[#665E55]'
+                      }`}
+                    >
+                      Vé
+                    </button>
+                  )}
+                </div>
+              }
+            />
+          </div>
+
+          {/* Biểu đồ 2: Doanh thu theo chi nhánh */}
+          <div className={cardWidthClass}>
+            <DonutChartCard
+              title="Theo chi nhánh"
+              subtitle="Tỷ trọng doanh thu từng cửa hàng"
+              slices={branchSlices}
+              centerLabel="Chi nhánh"
+            />
+          </div>
+
+          {/* Biểu đồ 3: Đường doanh thu / số đơn theo giờ */}
+          <div className={cardWidthClass}>
+            <HourlyLineChartCard points={hourlyPoints} />
+          </div>
+
+          {/* Biểu đồ 4: Doanh thu theo nhân viên */}
+          <div className={cardWidthClass}>
+            <DonutChartCard
+              title="Theo nhân viên"
+              subtitle="Doanh số & số đơn từng bạn"
+              slices={staffSlices}
+              centerLabel="Nhân viên"
+            />
+          </div>
+
+          {/* Biểu đồ 5: Doanh thu theo ngành hàng */}
+          <div className={cardWidthClass}>
+            <DonutChartCard
+              title="Theo ngành hàng"
+              subtitle="Nhóm món đóng góp doanh thu"
+              slices={categorySlices}
+              centerLabel="Ngành hàng"
+            />
+          </div>
+
+          {/* Biểu đồ 6: Hình thức thanh toán */}
+          <div className={cardWidthClass}>
+            <DonutChartCard
+              title="Hình thức thanh toán"
+              subtitle="Chuyển khoản • Tiền mặt • Cà thẻ"
+              slices={paymentSlices}
+              centerLabel="Thanh toán"
+            />
+          </div>
+        </div>
+
+        {/* Chấm chỉ báo slide */}
+        <div className="flex items-center justify-center gap-1.5 pt-1">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => scrollToSlide(i)}
+              aria-label={`Xem biểu đồ ${i + 1}`}
+              className={`h-1.5 rounded-full transition-all ${
+                activeSlide === i ? 'w-6 bg-[#D4AF37]' : 'w-1.5 bg-[#D5CEC3]'
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -5,19 +5,84 @@ export function formatVnd(amount: number): string {
   return `${rounded.toLocaleString('vi-VN')}đ`;
 }
 
+function trimDecimalZeros(val: string): string {
+  return val.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
+}
+
 export function formatCompactVnd(amount: number): string {
-  const abs = Math.abs(amount);
-  const sign = amount < 0 ? '-' : '';
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const abs = Math.abs(safe);
+  const sign = safe < 0 ? '-' : '';
   if (abs >= 1_000_000_000) {
-    return `${sign}${(abs / 1_000_000_000).toFixed(2).replace('.', ',')}tỷ`;
+    const num = Math.floor(abs / 10_000_000) / 100;
+    return `${sign}${trimDecimalZeros(num.toFixed(2))}Tỷ`;
   }
   if (abs >= 1_000_000) {
-    return `${sign}${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2).replace('.', ',')}tr`;
+    const num = Math.floor(abs / 10_000) / 100;
+    return `${sign}${trimDecimalZeros(num.toFixed(2))}Tr`;
   }
   if (abs >= 1_000) {
-    return `${sign}${Math.round(abs / 1_000)}k`;
+    return `${sign}${Math.floor(abs / 1_000)}K`;
   }
-  return formatVnd(amount);
+  return formatVnd(safe);
+}
+
+/**
+ * Chuyển chuỗi nhập tay kiểu Việt Nam ("8.5tr", "305k", "1,2 tỷ", "8.500.000", "8500000") thành số VNĐ.
+ */
+export function parseVietnameseMoneyInput(raw: string): number | null {
+  const cleaned = normalizeVietnamese(raw).replace(/\s+/g, '');
+  if (!cleaned) return null;
+
+  const unitMatch = cleaned.match(/^([+-]?\d+(?:[.,]\d+)?)(ty|t|tr|m|trieu|k|ngan|nghin|d|vnd)?$/);
+  if (unitMatch) {
+    const num = Number(unitMatch[1].replace(',', '.'));
+    if (!Number.isFinite(num)) return null;
+    const unit = unitMatch[2] || '';
+    if (unit === 'ty' || unit === 't') return Math.round(num * 1_000_000_000);
+    if (unit === 'tr' || unit === 'm' || unit === 'trieu') return Math.round(num * 1_000_000);
+    if (unit === 'k' || unit === 'ngan' || unit === 'nghin') return Math.round(num * 1_000);
+    return Math.round(num);
+  }
+
+  // Trường hợp có dấu phân cách hàng nghìn (VD: 8.500.000 hoặc 8,500,000)
+  const digitsOnly = cleaned.replace(/[.,dvnđ]/g, '');
+  if (/^[+-]?\d+$/.test(digitsOnly)) {
+    const n = Number(digitsOnly);
+    return Number.isFinite(n) ? Math.round(n) : null;
+  }
+  return null;
+}
+
+/**
+ * Tìm kiếm từ khóa thông minh theo tên không dấu, danh mục, mô tả và mức giá (VD: "69" ra 69K, "kho" ra "Lẩu khổ qua rừng 189K").
+ */
+export function matchesSmartSearch(
+  item: { name: string; category?: string; description?: string; price: number },
+  rawQuery: string
+): boolean {
+  const normQ = normalizeVietnamese(rawQuery);
+  if (!normQ) return true;
+  const tokens = normQ.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const price = Math.max(0, Math.round(item.price || 0));
+  const priceK = price >= 1000 ? String(Math.floor(price / 1000)) : '';
+  const priceKRound = price >= 1000 ? String(Math.round(price / 1000)) : '';
+  const haystack = normalizeVietnamese(
+    [
+      item.name,
+      item.category || '',
+      item.description || '',
+      String(price),
+      priceK,
+      priceK ? `${priceK}k` : '',
+      priceKRound ? `${priceKRound}k` : '',
+      formatCompactVnd(price),
+    ].join(' ')
+  );
+
+  return tokens.every((tk) => haystack.includes(tk));
 }
 
 export function formatPercent(value: number, decimals = 1): string {

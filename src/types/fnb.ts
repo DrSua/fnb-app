@@ -45,7 +45,7 @@ export type CostingRule =
 
 export type PaymentMethod = 'cash' | 'vietqr' | 'card_ewallet';
 
-export type AppTab = 'pos' | 'inventory' | 'menu' | 'analytics' | 'playbook';
+export type AppTab = 'overview' | 'pos' | 'inventory' | 'menu' | 'analytics' | 'playbook';
 
 // Hạng vé Buffet tự chọn (ăn không giới hạn theo từng mức giá vé)
 export type BuffetTierId = 'standard' | 'premium' | 'vip';
@@ -198,6 +198,9 @@ export interface Order {
   orderType: OrderType;
   channelId: string;
   channelName: string;
+  branchId?: string;
+  branchName?: string;
+  staffName?: string;
   tableId?: string;
   tableName?: string;
   pax: number;
@@ -320,6 +323,10 @@ export interface StoreSettings {
   bankAccountName: string;
   dailyFixedCost: number; // Mặt bằng + nhân sự + điện nước / 30 ngày
   targetFoodCostPercent: number;
+  branches?: { id: string; name: string }[];
+  staffList?: string[];
+  activeBranchId?: string;
+  activeStaffName?: string;
 }
 
 export interface StoreState {

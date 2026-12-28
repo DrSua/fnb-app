@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, RefreshCw, Settings, Smartphone, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, RefreshCw, Settings, Smartphone, X } from 'lucide-react';
 import {
   AppTab,
   BuffetCostingMode,
@@ -43,6 +43,7 @@ import {
 } from './storage/supabaseSync';
 import { generateId } from './utils/format';
 import { Sidebar } from './components/Layout/Sidebar';
+import { OverviewView } from './components/Overview/OverviewView';
 import { ModelOnboardingModal } from './components/Layout/ModelOnboardingModal';
 import { SettingsModal } from './components/Layout/SettingsModal';
 import { POSView } from './components/POS/POSView';
@@ -147,7 +148,9 @@ function PosApplication() {
   const isMobileLayout = isNarrowViewport || viewMode === 'mobile';
   const isPcPreviewFrame = !isNarrowViewport && viewMode === 'mobile';
 
-  const [activeTab, setActiveTab] = useState<AppTab>('pos');
+  const [activeTab, setActiveTab] = useState<AppTab>('overview');
+  const [tabHistory, setTabHistory] = useState<AppTab[]>([]);
+  const posBackHandlerRef = useRef<(() => boolean) | null>(null);
   const [inventorySubTab, setInventorySubTab] = useState<'stock' | 'stock_in' | 'stocktake' | 'history' | undefined>(undefined);
   const [trayOutOpen, setTrayOutOpen] = useState<boolean>(false);
   const [buffetConfigOpen, setBuffetConfigOpen] = useState<boolean>(false);
@@ -181,6 +184,93 @@ function PosApplication() {
     setGlobalToast(msg);
     setTimeout(() => setGlobalToast(null), 3000);
   };
+
+  // Điều hướng tab có lưu lịch sử để nút / cử chỉ vuốt Quay lại luôn về mục trước (không thoát app)
+  const navigateToTab = (nextTab: AppTab) => {
+    if (nextTab === activeTab) return;
+    setTabHistory((prev) => [...prev.slice(-10), activeTab]);
+    setActiveTab(nextTab);
+    try {
+      window.history.pushState({ fnbApp: true, tab: nextTab }, '');
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn history API
+    }
+  };
+
+  const handleGoBack = (): boolean => {
+    if (buffetConfigOpen) {
+      setBuffetConfigOpen(false);
+      return true;
+    }
+    if (trayOutOpen) {
+      setTrayOutOpen(false);
+      return true;
+    }
+    if (receiptOrder) {
+      setReceiptOrder(null);
+      return true;
+    }
+    if (settingsOpen) {
+      setSettingsOpen(false);
+      return true;
+    }
+    if (cloudModalOpen) {
+      setCloudModalOpen(false);
+      return true;
+    }
+    if (mobileConnectOpen) {
+      setMobileConnectOpen(false);
+      return true;
+    }
+    if (modelModalOpen) {
+      setModelModalOpen(false);
+      return true;
+    }
+    if (activeTab === 'pos' && posBackHandlerRef.current?.()) {
+      return true;
+    }
+    if (tabHistory.length > 0) {
+      const prevTab = tabHistory[tabHistory.length - 1];
+      setTabHistory((prev) => prev.slice(0, -1));
+      setActiveTab(prevTab);
+      return true;
+    }
+    if (activeTab !== 'overview') {
+      setActiveTab('overview');
+      return true;
+    }
+    return false;
+  };
+
+  // Đặt chốt history để vuốt cạnh quay lại trên điện thoại luôn quay về bước trước trong FnB App
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.history.replaceState({ fnbApp: true, root: true }, '');
+      window.history.pushState({ fnbApp: true, guard: true }, '');
+    } catch {
+      // Bỏ qua
+    }
+  }, []);
+
+  const handleGoBackRef = useRef(handleGoBack);
+  handleGoBackRef.current = handleGoBack;
+
+  useEffect(() => {
+    const onPopState = () => {
+      const handled = handleGoBackRef.current();
+      try {
+        // Luôn giữ 1 lớp chốt lịch sử để người dùng không vô tình vuốt thoát app
+        if (handled || window.location.pathname) {
+          window.history.pushState({ fnbApp: true, guard: true }, '');
+        }
+      } catch {
+        // Bỏ qua
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const handleUpdateButtonClick = () => {
     if (isApplyingUpdate) return;
@@ -344,7 +434,8 @@ function PosApplication() {
     setState(nextState);
     setQrRequests(loadQrRequests(modelId));
     setModelModalOpen(false);
-    setActiveTab('pos');
+    setActiveTab('overview');
+    setTabHistory([]);
   };
 
   const handleSaveTableCart = (
@@ -504,6 +595,11 @@ function PosApplication() {
       orderType: payload.channel.orderType,
       channelId: payload.channel.id,
       channelName: payload.channel.name,
+      branchId: state.settings.activeBranchId || 'cn1',
+      branchName:
+        state.settings.branches?.find((b) => b.id === (state.settings.activeBranchId || 'cn1'))?.name ||
+        'Chi nhánh 1 (Trung tâm)',
+      staffName: state.settings.activeStaffName || 'Thu ngân 1',
       tableId: payload.tableId,
       tableName: payload.tableName,
       pax: payload.pax,
@@ -965,11 +1061,12 @@ function PosApplication() {
     );
 
   const tabTitles: Record<AppTab, string> = {
-    pos: isMobileLayout ? 'Bán hàng' : 'Bán hàng tại quầy (POS)',
-    inventory: isMobileLayout ? 'Kho & Nhập hàng' : 'Quản lý kho & Nhập hàng',
-    menu: isMobileLayout ? 'Thực đơn' : 'Thực đơn & Giá vốn (BOM)',
-    analytics: isMobileLayout ? 'Báo cáo lãi lỗ' : 'Báo cáo doanh thu & Lãi lỗ',
-    playbook: isMobileLayout ? 'Cẩm nang 0đ' : 'Cẩm nang F&B & Kiến trúc 0đ',
+    overview: 'Tổng Quan',
+    pos: 'Bán Hàng',
+    inventory: 'Kho',
+    menu: 'Menu',
+    analytics: 'Báo cáo',
+    playbook: 'Cẩm nang',
   };
 
   const contentArea = (
@@ -979,7 +1076,18 @@ function PosApplication() {
           isMobileLayout ? 'px-3.5 py-2.5 pt-safe' : 'px-4 sm:px-6 py-3'
         } flex items-center justify-between gap-2 shrink-0`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          {(activeTab !== 'overview' || tabHistory.length > 0) && (
+            <button
+              type="button"
+              onClick={() => void handleGoBack()}
+              className="p-1.5 rounded-xl bg-white border border-[#E5E0D7] text-[#1E1B18] shrink-0 active:scale-95 transition-transform"
+              aria-label="Quay lại"
+              title="Quay lại mục trước"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
           {isMobileLayout && (
             <img
               src="./icon-192.png"
@@ -1112,6 +1220,13 @@ function PosApplication() {
             : 'p-4 sm:p-5 max-w-[1600px] w-full mx-auto'
         }`}
       >
+        {activeTab === 'overview' && (
+          <OverviewView
+            state={state}
+            model={model}
+            isMobileLayout={isMobileLayout}
+          />
+        )}
         {activeTab === 'pos' && (
           <POSView
             state={state}
@@ -1125,6 +1240,9 @@ function PosApplication() {
             onOpenTrayOut={() => setTrayOutOpen(true)}
             onOpenBuffetConfig={() => setBuffetConfigOpen(true)}
             onShowReceipt={setReceiptOrder}
+            onRegisterBackHandler={(fn) => {
+              posBackHandlerRef.current = fn;
+            }}
           />
         )}
         {activeTab === 'inventory' && (
@@ -1255,7 +1373,7 @@ function PosApplication() {
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">{contentArea}</div>
             <Sidebar
               activeTab={activeTab}
-              onSelectTab={setActiveTab}
+              onSelectTab={navigateToTab}
               model={model}
               storeName={state.settings.storeName}
               lowStockCount={lowStockCount}
@@ -1272,7 +1390,7 @@ function PosApplication() {
           {!isMobileLayout && (
             <Sidebar
               activeTab={activeTab}
-              onSelectTab={setActiveTab}
+              onSelectTab={navigateToTab}
               model={model}
               storeName={state.settings.storeName}
               lowStockCount={lowStockCount}
@@ -1288,7 +1406,7 @@ function PosApplication() {
           {isMobileLayout && (
             <Sidebar
               activeTab={activeTab}
-              onSelectTab={setActiveTab}
+              onSelectTab={navigateToTab}
               model={model}
               storeName={state.settings.storeName}
               lowStockCount={lowStockCount}

@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Calculator, CheckCircle2, Cloud, Layers, Rocket, ShieldCheck } from 'lucide-react';
+import { Calculator, Check, CheckCircle2, Cloud, Edit3, Layers, Rocket, ShieldCheck } from 'lucide-react';
 import { BUSINESS_MODELS } from '../../data/models';
 import { BusinessModelId, BusinessModelMeta } from '../../types/fnb';
 import { calcBreakEven } from '../../engine/calculations';
-import { formatCompactVnd, formatPercent, formatVnd } from '../../utils/format';
+import { formatCompactVnd, formatPercent, formatVnd, parseVietnameseMoneyInput } from '../../utils/format';
 
 interface PlaybookViewProps {
   activeModel: BusinessModelMeta;
@@ -19,6 +19,47 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
   const [commissionPct, setCommissionPct] = useState(25);
   const [otherVarPct, setOtherVarPct] = useState(5);
   const [expectedOrdersDaily, setExpectedOrdersDaily] = useState(45);
+  const [editingField, setEditingField] = useState<string | null>(null);
+  const [manualText, setManualText] = useState<string>('');
+  const [manualText2, setManualText2] = useState<string>('');
+
+  const openManual = (field: string, current: string, current2 = '') => {
+    setEditingField(field);
+    setManualText(current);
+    setManualText2(current2);
+  };
+
+  const applyManualFixedCost = () => {
+    const val = parseVietnameseMoneyInput(manualText);
+    if (val !== null && val >= 0) setFixedCost(val);
+    setEditingField(null);
+  };
+
+  const applyManualAvgOrder = () => {
+    const val = parseVietnameseMoneyInput(manualText);
+    if (val !== null && val > 0) setAvgOrderValue(val);
+    setEditingField(null);
+  };
+
+  const applyManualPercent = (setter: (n: number) => void, min: number, max: number) => {
+    const n = Number(manualText.replace(',', '.').replace('%', '').trim());
+    if (Number.isFinite(n)) setter(Math.min(max, Math.max(min, n)));
+    setEditingField(null);
+  };
+
+  const applyManualCommOther = () => {
+    const n1 = Number(manualText.replace(',', '.').replace('%', '').trim());
+    const n2 = Number(manualText2.replace(',', '.').replace('%', '').trim());
+    if (Number.isFinite(n1)) setCommissionPct(Math.min(60, Math.max(0, n1)));
+    if (Number.isFinite(n2)) setOtherVarPct(Math.min(50, Math.max(0, n2)));
+    setEditingField(null);
+  };
+
+  const applyManualOrders = () => {
+    const n = Number(manualText.replace(/[^\d.]/g, ''));
+    if (Number.isFinite(n) && n > 0) setExpectedOrdersDaily(Math.round(n));
+    setEditingField(null);
+  };
 
   React.useEffect(() => {
     setFoodCostPct(activeModel.targetFoodCost);
@@ -112,110 +153,311 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
 
         <div className={`grid grid-cols-1 ${isMobileLayout ? '' : 'lg:grid-cols-12'} gap-4`}>
           <div className={`${isMobileLayout ? '' : 'lg:col-span-7'} grid grid-cols-1 ${isMobileLayout ? '' : 'sm:grid-cols-2'} gap-3.5`}>
-            <label className="space-y-1 text-[12.5px]">
-              <div className="flex justify-between">
+            {/* 1. Chi phí cố định / tháng */}
+            <div className="space-y-1.5 text-[12.5px] bg-[#FAF8F5] rounded-xl border border-[#E5E0D7] p-3">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-[#1E1B18]">Chi phí cố định / tháng</span>
-                <span className="font-bold text-[#D95D39] tabular-nums">{formatCompactVnd(fixedCost)}</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-[#D95D39] tabular-nums">{formatCompactVnd(fixedCost)}</span>
+                  <button
+                    type="button"
+                    onClick={() => openManual('fixedCost', formatCompactVnd(fixedCost))}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E5E0D7] text-[10.5px] font-bold text-[#1E1B18] hover:border-[#D95D39]"
+                  >
+                    <Edit3 className="w-3 h-3" /> Điền tay
+                  </button>
+                </div>
               </div>
-              <input
-                type="range"
-                min={10_000_000}
-                max={250_000_000}
-                step={5_000_000}
-                value={fixedCost}
-                onChange={(e) => setFixedCost(Number(e.target.value))}
-                className="w-full accent-[#D95D39]"
-              />
-              <span className="text-[10.5px] text-[#8C8276]">Thuê mặt bằng + lương cứng + điện nước</span>
-            </label>
+              {editingField === 'fixedCost' ? (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && applyManualFixedCost()}
+                    placeholder="VD: 8.5tr, 12tr, 45000000"
+                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyManualFixedCost}
+                    className="px-2.5 py-1 rounded-lg bg-[#D95D39] text-white text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3" /> Lưu
+                  </button>
+                </div>
+              ) : (
+                <input
+                  type="range"
+                  min={1_000_000}
+                  max={250_000_000}
+                  step={500_000}
+                  value={Math.min(250_000_000, Math.max(1_000_000, fixedCost))}
+                  onChange={(e) => setFixedCost(Number(e.target.value))}
+                  className="w-full accent-[#D95D39]"
+                />
+              )}
+              <span className="text-[10.5px] text-[#8C8276]">Hỗ trợ nhập nhanh: 8.5tr, 15tr, 45000000</span>
+            </div>
 
-            <label className="space-y-1 text-[12.5px]">
-              <div className="flex justify-between">
-                <span className="font-semibold text-[#1E1B18]">Giá trị trung bình 1 đơn</span>
-                <span className="font-bold text-[#D95D39] tabular-nums">{formatVnd(avgOrderValue)}</span>
+            {/* 2. Giá trị TB 1 đơn */}
+            <div className="space-y-1.5 text-[12.5px] bg-[#FAF8F5] rounded-xl border border-[#E5E0D7] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#1E1B18]">Giá trị TB 1 đơn</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-[#D95D39] tabular-nums">{formatCompactVnd(avgOrderValue)}</span>
+                  <button
+                    type="button"
+                    onClick={() => openManual('avgOrder', formatCompactVnd(avgOrderValue))}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E5E0D7] text-[10.5px] font-bold text-[#1E1B18] hover:border-[#D95D39]"
+                  >
+                    <Edit3 className="w-3 h-3" /> Điền tay
+                  </button>
+                </div>
               </div>
-              <input
-                type="range"
-                min={25_000}
-                max={800_000}
-                step={5_000}
-                value={avgOrderValue}
-                onChange={(e) => setAvgOrderValue(Number(e.target.value))}
-                className="w-full accent-[#D95D39]"
-              />
-            </label>
+              {editingField === 'avgOrder' ? (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && applyManualAvgOrder()}
+                    placeholder="VD: 69k, 185k, 1.2tr"
+                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyManualAvgOrder}
+                    className="px-2.5 py-1 rounded-lg bg-[#D95D39] text-white text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3" /> Lưu
+                  </button>
+                </div>
+              ) : (
+                <input
+                  type="range"
+                  min={15_000}
+                  max={800_000}
+                  step={5_000}
+                  value={Math.min(800_000, Math.max(15_000, avgOrderValue))}
+                  onChange={(e) => setAvgOrderValue(Number(e.target.value))}
+                  className="w-full accent-[#D95D39]"
+                />
+              )}
+            </div>
 
-            <label className="space-y-1 text-[12.5px]">
-              <div className="flex justify-between">
+            {/* 3. Tỷ lệ giá vốn % */}
+            <div className="space-y-1.5 text-[12.5px] bg-[#FAF8F5] rounded-xl border border-[#E5E0D7] p-3">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-[#1E1B18]">Tỷ lệ giá vốn (Food Cost %)</span>
-                <span className="font-bold text-[#D95D39] tabular-nums">{foodCostPct}%</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-[#D95D39] tabular-nums">{foodCostPct}%</span>
+                  <button
+                    type="button"
+                    onClick={() => openManual('foodCost', String(foodCostPct))}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E5E0D7] text-[10.5px] font-bold text-[#1E1B18] hover:border-[#D95D39]"
+                  >
+                    <Edit3 className="w-3 h-3" /> Điền tay
+                  </button>
+                </div>
               </div>
-              <input
-                type="range"
-                min={15}
-                max={60}
-                value={foodCostPct}
-                onChange={(e) => setFoodCostPct(Number(e.target.value))}
-                className="w-full accent-[#D95D39]"
-              />
-            </label>
-
-            <label className="space-y-1 text-[12.5px]">
-              <div className="flex justify-between">
-                <span className="font-semibold text-[#1E1B18]">% doanh thu qua App giao hàng</span>
-                <span className="font-bold text-[#D95D39] tabular-nums">{deliveryShare}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={deliveryShare}
-                onChange={(e) => setDeliveryShare(Number(e.target.value))}
-                className="w-full accent-[#D95D39]"
-              />
-            </label>
-
-            <label className="space-y-1 text-[12.5px]">
-              <div className="flex justify-between">
-                <span className="font-semibold text-[#1E1B18]">Phí sàn TB / Chi phí biến đổi khác</span>
-                <span className="font-bold text-[#D95D39] tabular-nums">{commissionPct}% / {otherVarPct}%</span>
-              </div>
-              <div className="flex gap-2">
+              {editingField === 'foodCost' ? (
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    autoFocus
+                    min={5}
+                    max={90}
+                    step="any"
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && applyManualPercent(setFoodCostPct, 5, 90)}
+                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => applyManualPercent(setFoodCostPct, 5, 90)}
+                    className="px-2.5 py-1 rounded-lg bg-[#D95D39] text-white text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3" /> Lưu
+                  </button>
+                </div>
+              ) : (
                 <input
-                  type="number"
-                  min={0}
-                  max={45}
-                  value={commissionPct}
-                  onChange={(e) => setCommissionPct(Number(e.target.value) || 0)}
-                  className="w-1/2 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-[12.5px] tabular-nums"
+                  type="range"
+                  min={15}
+                  max={60}
+                  value={Math.min(60, Math.max(15, foodCostPct))}
+                  onChange={(e) => setFoodCostPct(Number(e.target.value))}
+                  className="w-full accent-[#D95D39]"
                 />
-                <input
-                  type="number"
-                  min={0}
-                  max={30}
-                  value={otherVarPct}
-                  onChange={(e) => setOtherVarPct(Number(e.target.value) || 0)}
-                  className="w-1/2 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-[12.5px] tabular-nums"
-                />
-              </div>
-            </label>
+              )}
+            </div>
 
-            <label className="space-y-1 text-[12.5px]">
-              <div className="flex justify-between">
-                <span className="font-semibold text-[#1E1B18]">Số đơn dự kiến bán / ngày</span>
-                <span className="font-bold text-[#1F7A5A] tabular-nums">{expectedOrdersDaily} đơn/ngày</span>
+            {/* 4. % doanh thu qua App giao hàng */}
+            <div className="space-y-1.5 text-[12.5px] bg-[#FAF8F5] rounded-xl border border-[#E5E0D7] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#1E1B18]">% doanh thu qua App</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-[#D95D39] tabular-nums">{deliveryShare}%</span>
+                  <button
+                    type="button"
+                    onClick={() => openManual('deliveryShare', String(deliveryShare))}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E5E0D7] text-[10.5px] font-bold text-[#1E1B18] hover:border-[#D95D39]"
+                  >
+                    <Edit3 className="w-3 h-3" /> Điền tay
+                  </button>
+                </div>
               </div>
-              <input
-                type="range"
-                min={5}
-                max={300}
-                step={5}
-                value={expectedOrdersDaily}
-                onChange={(e) => setExpectedOrdersDaily(Number(e.target.value))}
-                className="w-full accent-[#1F7A5A]"
-              />
-            </label>
+              {editingField === 'deliveryShare' ? (
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    autoFocus
+                    min={0}
+                    max={100}
+                    step="any"
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && applyManualPercent(setDeliveryShare, 0, 100)}
+                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => applyManualPercent(setDeliveryShare, 0, 100)}
+                    className="px-2.5 py-1 rounded-lg bg-[#D95D39] text-white text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3" /> Lưu
+                  </button>
+                </div>
+              ) : (
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.min(100, Math.max(0, deliveryShare))}
+                  onChange={(e) => setDeliveryShare(Number(e.target.value))}
+                  className="w-full accent-[#D95D39]"
+                />
+              )}
+            </div>
+
+            {/* 5. Phí sàn TB / Chi phí biến đổi khác */}
+            <div className="space-y-1.5 text-[12.5px] bg-[#FAF8F5] rounded-xl border border-[#E5E0D7] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#1E1B18]">Phí sàn / Biến đổi khác</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-[#D95D39] tabular-nums">{commissionPct}% / {otherVarPct}%</span>
+                  <button
+                    type="button"
+                    onClick={() => openManual('commOther', String(commissionPct), String(otherVarPct))}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E5E0D7] text-[10.5px] font-bold text-[#1E1B18] hover:border-[#D95D39]"
+                  >
+                    <Edit3 className="w-3 h-3" /> Điền tay
+                  </button>
+                </div>
+              </div>
+              {editingField === 'commOther' ? (
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    autoFocus
+                    min={0}
+                    max={60}
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    placeholder="Phí sàn %"
+                    className="w-1/3 px-2 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px]"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={manualText2}
+                    onChange={(e) => setManualText2(e.target.value)}
+                    placeholder="Khác %"
+                    className="w-1/3 px-2 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyManualCommOther}
+                    className="flex-1 px-2 py-1 rounded-lg bg-[#D95D39] text-white text-[11px] font-bold"
+                  >
+                    Lưu
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={45}
+                    value={commissionPct}
+                    onChange={(e) => setCommissionPct(Number(e.target.value) || 0)}
+                    className="w-1/2 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-white text-[12.5px] tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    value={otherVarPct}
+                    onChange={(e) => setOtherVarPct(Number(e.target.value) || 0)}
+                    className="w-1/2 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-white text-[12.5px] tabular-nums"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* 6. Số đơn dự kiến bán / ngày */}
+            <div className="space-y-1.5 text-[12.5px] bg-[#FAF8F5] rounded-xl border border-[#E5E0D7] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#1E1B18]">Số đơn dự kiến / ngày</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-[#1F7A5A] tabular-nums">{expectedOrdersDaily} đơn</span>
+                  <button
+                    type="button"
+                    onClick={() => openManual('orders', String(expectedOrdersDaily))}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E5E0D7] text-[10.5px] font-bold text-[#1E1B18] hover:border-[#1F7A5A]"
+                  >
+                    <Edit3 className="w-3 h-3" /> Điền tay
+                  </button>
+                </div>
+              </div>
+              {editingField === 'orders' ? (
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    autoFocus
+                    min={1}
+                    max={2000}
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && applyManualOrders()}
+                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#1F7A5A] text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyManualOrders}
+                    className="px-2.5 py-1 rounded-lg bg-[#1F7A5A] text-white text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3" /> Lưu
+                  </button>
+                </div>
+              ) : (
+                <input
+                  type="range"
+                  min={5}
+                  max={300}
+                  step={5}
+                  value={Math.min(300, Math.max(5, expectedOrdersDaily))}
+                  onChange={(e) => setExpectedOrdersDaily(Number(e.target.value))}
+                  className="w-full accent-[#1F7A5A]"
+                />
+              )}
+            </div>
           </div>
 
           <div className={`${isMobileLayout ? '' : 'lg:col-span-5'} rounded-2xl bg-[#F7F5F0] border border-[#E5E0D7] p-4 flex flex-col justify-between space-y-3`}>

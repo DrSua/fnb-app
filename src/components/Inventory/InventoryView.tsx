@@ -21,6 +21,7 @@ import {
 } from '../../engine/calculations';
 import {
   daysUntil,
+  formatCompactVnd,
   formatDateShort,
   formatDateTime,
   formatDualStock,
@@ -178,7 +179,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             {isMobileLayout ? 'Giá trị tồn' : 'Tổng giá trị tồn kho (theo MAC)'}
           </div>
           <div className={`${isMobileLayout ? 'text-[14px]' : 'text-2xl'} font-black text-[#1E1B18] mt-1 tabular-nums truncate`}>
-            {formatVnd(totalInventoryValue)}
+            {isMobileLayout ? formatCompactVnd(totalInventoryValue) : formatVnd(totalInventoryValue)}
           </div>
           {!isMobileLayout && (
             <div className="text-[11px] text-[#8C8276] mt-0.5">{state.ingredients.length} mặt hàng nguyên liệu</div>

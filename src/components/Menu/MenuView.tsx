@@ -7,7 +7,7 @@ import {
   getEffectiveBuffetCostingMode,
   isBuffetServiceActive,
 } from '../../engine/calculations';
-import { formatPercent, formatVnd, normalizeVietnamese } from '../../utils/format';
+import { formatCompactVnd, formatPercent, formatVnd, normalizeVietnamese } from '../../utils/format';
 import { RecipeEditorModal } from './RecipeEditorModal';
 
 interface MenuViewProps {
@@ -177,19 +177,19 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   <div>
                     <div className="text-[#8C8276] text-[10.5px]">Giá bán</div>
                     <div className="font-extrabold text-[#D95D39] tabular-nums">
-                      {item.price === 0 ? '0đ' : formatVnd(item.price)}
+                      {item.price === 0 ? '0đ' : formatCompactVnd(item.price)}
                     </div>
                   </div>
                   <div>
                     <div className="text-[#8C8276] text-[10.5px]">Vốn quán / MV</div>
                     <div className="font-bold tabular-nums text-[#1E1B18]">
-                      {formatVnd(dine.totalCogs)} / {formatVnd(take.totalCogs)}
+                      {formatCompactVnd(dine.totalCogs)} / {formatCompactVnd(take.totalCogs)}
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="text-[#8C8276] text-[10.5px]">Giá App (-25%)</div>
                     <div className="font-bold tabular-nums text-[#00875A]">
-                      {item.price > 0 ? formatVnd(calcRecommendedDeliveryPrice(item.price, 25)) : '—'}
+                      {item.price > 0 ? formatCompactVnd(calcRecommendedDeliveryPrice(item.price, 25)) : '—'}
                     </div>
                   </div>
                 </div>
