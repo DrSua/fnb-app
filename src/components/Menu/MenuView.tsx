@@ -74,17 +74,17 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
       <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-[13px]">
-            <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase tracking-wider border-b border-[#E5E0D7]">
+          <table className="w-full text-left text-[12.5px]">
+            <thead className="bg-[#FAF8F5] text-[#665E55] text-[11px] uppercase tracking-wider border-b border-[#E5E0D7]">
               <tr>
-                <th className="py-3 px-4">Món ăn / Đồ uống</th>
-                <th className="py-3 px-3 text-right">Giá bán quán</th>
-                <th className="py-3 px-3 text-right">Giá vốn tại quán</th>
-                <th className="py-3 px-3 text-right">Giá vốn mang về</th>
-                <th className="py-3 px-3 w-44">Tỷ lệ Food Cost %</th>
-                <th className="py-3 px-3 text-right">Gợi ý giá App (-25%)</th>
-                <th className="py-3 px-3 text-center">Bán</th>
-                <th className="py-3 px-4 text-right">Công thức</th>
+                <th className="py-3 px-3.5">Món ăn / Đồ uống</th>
+                <th className="py-3 px-2.5 text-right whitespace-nowrap">Giá quán</th>
+                <th className="py-3 px-2.5 text-right whitespace-nowrap">Vốn tại quán</th>
+                <th className="py-3 px-2.5 text-right whitespace-nowrap">Vốn mang về</th>
+                <th className="py-3 px-2.5 min-w-[148px]">Tỷ lệ Food Cost %</th>
+                <th className="py-3 px-2.5 text-right whitespace-nowrap">Giá App (-25%)</th>
+                <th className="py-3 px-2 text-center whitespace-nowrap">Bán</th>
+                <th className="py-3 px-3.5 text-right whitespace-nowrap">Công thức</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F2EFE9]">
@@ -99,13 +99,13 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
                 return (
                   <tr key={item.id} className="hover:bg-[#FAF8F5] transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-3">
-                        <span className="w-10 h-10 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-xl shrink-0">
+                    <td className="py-3 px-3.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-9 h-9 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-lg shrink-0">
                           {item.imageEmoji}
                         </span>
-                        <div>
-                          <div className="font-bold text-[#1E1B18]">{item.name}</div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#1E1B18] leading-snug">{item.name}</div>
                           <div className="text-[11px] text-[#8C8276]">
                             {item.category} • {item.recipe.length} NL chính
                             {item.overheadCostPercent ? ` • +${item.overheadCostPercent}% gia vị` : ''}
@@ -113,20 +113,20 @@ export const MenuView: React.FC<MenuViewProps> = ({
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-3 text-right font-extrabold text-[#1E1B18] tabular-nums">
+                    <td className="py-3 px-2.5 text-right font-extrabold text-[#1E1B18] tabular-nums whitespace-nowrap">
                       {item.price === 0 ? '0đ' : formatVnd(item.price)}
                     </td>
-                    <td className="py-3 px-3 text-right tabular-nums text-[#665E55]">{formatVnd(dine.totalCogs)}</td>
-                    <td className="py-3 px-3 text-right tabular-nums text-[#665E55]">
+                    <td className="py-3 px-2.5 text-right tabular-nums text-[#665E55] whitespace-nowrap">{formatVnd(dine.totalCogs)}</td>
+                    <td className="py-3 px-2.5 text-right tabular-nums text-[#665E55] whitespace-nowrap">
                       {formatVnd(take.totalCogs)}
                       {take.packagingCogs > 0 && (
                         <div className="text-[10.5px] text-[#8C8276]">+{formatVnd(take.packagingCogs)} bao bì</div>
                       )}
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-2.5">
                       {item.price > 0 ? (
                         <div>
-                          <div className="flex justify-between text-[11.5px] font-bold mb-1">
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-bold mb-1 whitespace-nowrap">
                             <span className={textColor}>{formatPercent(fc)}</span>
                             <span className="text-[#8C8276] font-normal">
                               Lãi {formatVnd(item.price - dine.totalCogs)}
@@ -140,13 +140,13 @@ export const MenuView: React.FC<MenuViewProps> = ({
                           </div>
                         </div>
                       ) : (
-                        <span className="text-[11px] text-[#8C8276]">Trong gói Buffet</span>
+                        <span className="text-[11px] text-[#8C8276] whitespace-nowrap">Trong gói Buffet</span>
                       )}
                     </td>
-                    <td className="py-3 px-3 text-right font-bold text-[#00875A] tabular-nums">
+                    <td className="py-3 px-2.5 text-right font-bold text-[#00875A] tabular-nums whitespace-nowrap">
                       {item.price > 0 ? formatVnd(calcRecommendedDeliveryPrice(item.price, 25)) : '—'}
                     </td>
-                    <td className="py-3 px-3 text-center">
+                    <td className="py-3 px-2 text-center">
                       <button
                         type="button"
                         onClick={() => onToggleMenuActive(item.id)}
@@ -162,14 +162,14 @@ export const MenuView: React.FC<MenuViewProps> = ({
                         />
                       </button>
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-3.5 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => {
                           setEditingItem(item);
                           setEditorOpen(true);
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FDEEE9] text-[#D95D39] text-[12px] font-bold hover:bg-[#fbdcd2]"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#FDEEE9] text-[#D95D39] text-[11.5px] font-bold hover:bg-[#fbdcd2] whitespace-nowrap"
                       >
                         <Edit2 className="w-3.5 h-3.5" /> Sửa BOM
                       </button>

@@ -378,9 +378,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   <td className="py-3 px-3 text-right font-bold text-[#1F7A5A] tabular-nums">
                     {formatVnd(o.netContribution)}
                   </td>
-                  <td className="py-3 px-3 text-center">
+                  <td className="py-3 px-3 text-center whitespace-nowrap">
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                      className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
                         o.status === 'completed'
                           ? 'bg-[#E6F4EE] text-[#1F7A5A]'
                           : 'bg-[#FDEAEA] text-[#C93B3B]'
@@ -389,11 +389,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                       {o.status === 'completed' ? 'Hoàn thành' : 'Đã hủy'}
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-right">
+                  <td className="py-3 px-4 text-right whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => setSelectedOrder(o)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFECE6] hover:bg-[#e3ddd2] text-[11.5px] font-bold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFECE6] hover:bg-[#e3ddd2] text-[11.5px] font-bold whitespace-nowrap"
                     >
                       <Eye className="w-3.5 h-3.5" /> Chi tiết
                     </button>

@@ -239,18 +239,18 @@ export const POSView: React.FC<POSViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-4 h-full min-h-[calc(100vh-110px)]">
+    <div className="flex flex-col min-[960px]:flex-row gap-4 h-full min-h-[calc(100vh-110px)]">
       {/* Cột trái: Sơ đồ bàn hoặc Thực đơn */}
       <div className="flex-1 flex flex-col min-w-0 space-y-3">
         {/* Thanh điều khiển kênh bán & chế độ xem */}
         <div className="bg-white rounded-2xl border border-[#E5E0D7] p-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {hasTables && (
-              <div className="inline-flex bg-[#F7F5F0] p-1 rounded-xl border border-[#E5E0D7] mr-1">
+              <div className="inline-flex items-center bg-[#F7F5F0] p-1 rounded-xl border border-[#E5E0D7] mr-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => setSubMode('tables')}
-                  className={`px-3 py-1.5 rounded-lg text-[12.5px] font-bold transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-[12px] font-bold whitespace-nowrap transition-colors ${
                     subMode === 'tables' ? 'bg-[#1E1B18] text-white' : 'text-[#665E55] hover:text-[#1E1B18]'
                   }`}
                 >
@@ -259,7 +259,7 @@ export const POSView: React.FC<POSViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSubMode('menu')}
-                  className={`px-3 py-1.5 rounded-lg text-[12.5px] font-bold transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-[12px] font-bold whitespace-nowrap transition-colors ${
                     subMode === 'menu' ? 'bg-[#1E1B18] text-white' : 'text-[#665E55] hover:text-[#1E1B18]'
                   }`}
                 >
@@ -516,7 +516,7 @@ export const POSView: React.FC<POSViewProps> = ({
       </div>
 
       {/* Cột phải: Giỏ hàng / Bill đang chọn */}
-      <aside className="w-full lg:w-[356px] shrink-0 bg-white rounded-2xl border border-[#E5E0D7] flex flex-col overflow-hidden lg:sticky lg:top-4 lg:max-h-[calc(100vh-92px)]">
+      <aside className="w-full min-[960px]:w-[320px] xl:w-[356px] shrink-0 bg-white rounded-2xl border border-[#E5E0D7] flex flex-col overflow-hidden min-[960px]:sticky min-[960px]:top-[76px] min-[960px]:max-h-[calc(100vh-96px)]">
         {/* Header giỏ hàng */}
         <div className="px-4 py-3.5 bg-[#1E1B18] text-white flex items-center justify-between gap-2">
           <div className="min-w-0">

@@ -612,8 +612,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       <td className="py-2.5 px-4 text-[12px] text-[#665E55] whitespace-nowrap">
                         {formatDateTime(m.createdAt)}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${badge.cls}`}>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${badge.cls}`}>
                           {badge.label}
                         </span>
                       </td>

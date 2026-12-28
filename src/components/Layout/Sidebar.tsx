@@ -41,7 +41,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <>
       {/* Thanh điều hướng bên trái cho Desktop & Tablet ngang */}
-      <aside className="hidden md:flex md:w-[244px] md:shrink-0 md:flex-col bg-[#1E1B18] text-[#F7F5F0] h-screen sticky top-0 border-r border-black/10 select-none">
+      <aside className="hidden md:flex md:w-[216px] xl:w-[244px] md:shrink-0 md:flex-col bg-[#1E1B18] text-[#F7F5F0] h-screen sticky top-0 border-r border-black/10 select-none">
         {/* Logo thương hiệu */}
         <div className="px-5 pt-5 pb-4 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#D95D39] flex items-center justify-center shadow-lg shadow-[#D95D39]/25 shrink-0">
