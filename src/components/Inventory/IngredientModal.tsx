@@ -3,6 +3,7 @@ import { Save, Sparkles, X } from 'lucide-react';
 import { BuffetCostPool, CostingRule, Ingredient, IngredientCategory } from '../../types/fnb';
 import { generateId } from '../../utils/format';
 import { generateInternalBarcode } from '../../utils/qrCode';
+import { MoneyInput } from '../common/MoneyInput';
 
 interface IngredientModalProps {
   open: boolean;
@@ -184,15 +185,13 @@ export const IngredientModal: React.FC<IngredientModalProps> = ({
               <label className="block text-[12px] font-semibold text-[#665E55] mb-1">
                 Giá nhập (đ / {form.purchaseUnit})
               </label>
-              <input
-                type="number"
+              <MoneyInput
                 min={0}
-                step={1000}
                 value={purchasePriceDisplay}
-                onChange={(e) =>
+                onChange={(val) =>
                   setForm({
                     ...form,
-                    unitCost: (Number(e.target.value) || 0) / Math.max(1, form.conversionRate),
+                    unitCost: val / Math.max(1, form.conversionRate),
                   })
                 }
                 className="w-full px-3 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[13px] tabular-nums"

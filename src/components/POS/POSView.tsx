@@ -53,6 +53,7 @@ import {
   minutesSince,
 } from '../../utils/format';
 import { ItemCustomizeModal } from './ItemCustomizeModal';
+import { MoneyInput } from '../common/MoneyInput';
 import { CheckoutModal } from './CheckoutModal';
 import { TableQrManagerModal } from './TableQrManagerModal';
 import { QrRequestsModal } from './QrRequestsModal';
@@ -699,14 +700,12 @@ export const POSView: React.FC<POSViewProps> = ({
         </div>
         <div className="flex items-center justify-between gap-2 text-[12px]">
           <span className="text-[#665E55]">Giảm giá (đ)</span>
-          <input
-            type="number"
+          <MoneyInput
             min={0}
             max={financials.subtotal}
-            step={5000}
             value={discountAmount}
-            onChange={(e) => setDiscountAmount(Math.max(0, Number(e.target.value) || 0))}
-            className="w-24 px-2 py-1 rounded-lg border border-[#E5E0D7] bg-white text-right text-[12px] font-bold tabular-nums"
+            onChange={setDiscountAmount}
+            className="w-28 px-2 py-1 rounded-lg border border-[#E5E0D7] bg-white text-right text-[12px] font-bold tabular-nums"
           />
         </div>
         {financials.commissionAmount > 0 && (

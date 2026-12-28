@@ -17,6 +17,7 @@ import {
   getEffectiveBuffetCostingMode,
   isBuffetServiceActive,
 } from '../../engine/calculations';
+import { MoneyInput } from '../common/MoneyInput';
 
 interface BuffetComboConfigModalProps {
   open: boolean;
@@ -379,40 +380,28 @@ export const BuffetComboConfigModal: React.FC<BuffetComboConfigModalProps> = ({
                           </div>
                           <div>
                             <label className="block text-[10.5px] text-[#8C8276] mb-0.5">Vốn dự toán / NL</label>
-                            <input
-                              type="number"
+                            <MoneyInput
                               min={0}
-                              step={1000}
                               value={t.targetCostPerAdult}
-                              onChange={(e) =>
-                                updateTier(tierId, { targetCostPerAdult: Math.max(0, Number(e.target.value) || 0) })
-                              }
+                              onChange={(val) => updateTier(tierId, { targetCostPerAdult: val })}
                               className="w-full px-2.5 py-1.5 rounded-lg bg-[#F7F5F0] border border-[#E5E0D7] tabular-nums"
                             />
                           </div>
                           <div>
                             <label className="block text-[10.5px] text-[#8C8276] mb-0.5">Giá người lớn (đ)</label>
-                            <input
-                              type="number"
+                            <MoneyInput
                               min={0}
-                              step={1000}
                               value={t.adultPrice}
-                              onChange={(e) =>
-                                updateTier(tierId, { adultPrice: Math.max(0, Number(e.target.value) || 0) })
-                              }
+                              onChange={(val) => updateTier(tierId, { adultPrice: val })}
                               className="w-full px-2.5 py-1.5 rounded-lg bg-[#F7F5F0] border border-[#E5E0D7] font-bold text-[#D95D39] tabular-nums"
                             />
                           </div>
                           <div>
                             <label className="block text-[10.5px] text-[#8C8276] mb-0.5">Giá trẻ em (đ)</label>
-                            <input
-                              type="number"
+                            <MoneyInput
                               min={0}
-                              step={1000}
                               value={t.childPrice}
-                              onChange={(e) =>
-                                updateTier(tierId, { childPrice: Math.max(0, Number(e.target.value) || 0) })
-                              }
+                              onChange={(val) => updateTier(tierId, { childPrice: val })}
                               className="w-full px-2.5 py-1.5 rounded-lg bg-[#F7F5F0] border border-[#E5E0D7] tabular-nums"
                             />
                           </div>

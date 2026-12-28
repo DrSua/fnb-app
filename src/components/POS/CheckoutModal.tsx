@@ -4,6 +4,7 @@ import { DeliveryChannel, PaymentMethod, StoreSettings } from '../../types/fnb';
 import { OrderFinancials } from '../../engine/calculations';
 import { formatVnd } from '../../utils/format';
 import { buildVietQrUrl } from '../../utils/vietqr';
+import { MoneyInput } from '../common/MoneyInput';
 
 interface CheckoutModalProps {
   open: boolean;
@@ -121,12 +122,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <div className="space-y-3">
               <div>
                 <label className="block text-[12px] font-semibold text-[#1E1B18] mb-1">Tiền khách đưa (VNĐ)</label>
-                <input
-                  type="number"
+                <MoneyInput
                   min={0}
-                  step={1000}
                   value={cashInput}
-                  onChange={(e) => setCashInput(Number(e.target.value) || 0)}
+                  onChange={setCashInput}
                   className="w-full px-4 py-2.5 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-lg font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30"
                 />
               </div>

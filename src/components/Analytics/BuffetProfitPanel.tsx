@@ -12,6 +12,7 @@ import {
 import { BuffetCostingMode, BuffetCostPool, StoreState } from '../../types/fnb';
 import { calcBuffetShiftProfit, getEffectiveBuffetCostingMode } from '../../engine/calculations';
 import { formatNumber, formatPercent, formatVnd } from '../../utils/format';
+import { MoneyInput } from '../common/MoneyInput';
 
 interface BuffetProfitPanelProps {
   state: StoreState;
@@ -512,13 +513,11 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
               {useQuickMode && (
                 <div className="flex items-center gap-2 text-[12px]">
                   <span className="text-[#665E55]">Khoán rau/lẩu/tráng miệng:</span>
-                  <input
-                    type="number"
+                  <MoneyInput
                     min={0}
-                    step={1000}
                     value={allowance}
-                    onChange={(e) => setAllowance(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-24 px-2 py-1 rounded-lg bg-white border border-[#E5E0D7] text-right font-bold tabular-nums"
+                    onChange={setAllowance}
+                    className="w-28 px-2 py-1 rounded-lg bg-white border border-[#E5E0D7] text-right font-bold tabular-nums"
                   />
                   <span className="text-[#665E55]">đ/khách quy đổi</span>
                 </div>

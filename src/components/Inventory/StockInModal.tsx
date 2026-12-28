@@ -3,6 +3,7 @@ import { ArrowRight, PackagePlus, X } from 'lucide-react';
 import { Ingredient } from '../../types/fnb';
 import { calcMovingAverageCost } from '../../engine/calculations';
 import { formatDualStock, formatNumber, formatVnd } from '../../utils/format';
+import { MoneyInput } from '../common/MoneyInput';
 
 interface StockInModalProps {
   open: boolean;
@@ -144,12 +145,10 @@ export const StockInModal: React.FC<StockInModalProps> = ({
               <label className="block text-[12px] font-bold text-[#1E1B18] mb-1">
                 Đơn giá nhập (đ / {selected.purchaseUnit})
               </label>
-              <input
-                type="number"
+              <MoneyInput
                 min={0}
-                step={1000}
                 value={purchasePrice}
-                onChange={(e) => setPurchasePrice(Number(e.target.value) || 0)}
+                onChange={setPurchasePrice}
                 className="w-full px-3.5 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[14px] font-bold tabular-nums"
                 required
               />

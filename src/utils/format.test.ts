@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatCompactVnd,
+  formatLiveVietnameseMoneyText,
+  formatMoneyInput,
   matchesSmartSearch,
+  parseMoneyInputDigits,
   parseVietnameseMoneyInput,
 } from './format';
 
@@ -17,13 +20,29 @@ describe('formatCompactVnd', () => {
   });
 });
 
+describe('formatMoneyInput & parseMoneyInputDigits', () => {
+  it('định dạng và tách đúng dấu chấm phân cách hàng nghìn', () => {
+    expect(formatMoneyInput(0)).toBe('0');
+    expect(formatMoneyInput(69000)).toBe('69.000');
+    expect(formatMoneyInput(8500000)).toBe('8.500.000');
+    expect(parseMoneyInputDigits('8.500.000')).toBe(8500000);
+    expect(parseMoneyInputDigits('')).toBe(0);
+    expect(formatLiveVietnameseMoneyText('8500000')).toBe('8.500.000');
+    expect(formatLiveVietnameseMoneyText('8.5tr')).toBe('8.5tr');
+    expect(formatLiveVietnameseMoneyText('8.5')).toBe('8.5');
+    expect(formatLiveVietnameseMoneyText('69k')).toBe('69k');
+  });
+});
+
 describe('parseVietnameseMoneyInput', () => {
   it('đọc đúng chuỗi điền tay tiếng Việt', () => {
     expect(parseVietnameseMoneyInput('8.5tr')).toBe(8500000);
     expect(parseVietnameseMoneyInput('8,5 Tr')).toBe(8500000);
     expect(parseVietnameseMoneyInput('305k')).toBe(305000);
     expect(parseVietnameseMoneyInput('1.2 tỷ')).toBe(1200000000);
+    expect(parseVietnameseMoneyInput('69.000')).toBe(69000);
     expect(parseVietnameseMoneyInput('8.500.000')).toBe(8500000);
+    expect(parseVietnameseMoneyInput('1.200.000đ')).toBe(1200000);
     expect(parseVietnameseMoneyInput('8500000')).toBe(8500000);
     expect(parseVietnameseMoneyInput('')).toBeNull();
   });

@@ -8,6 +8,7 @@ import {
   calcRecommendedPrice,
 } from '../../engine/calculations';
 import { formatNumber, formatPercent, formatVnd, generateId } from '../../utils/format';
+import { MoneyInput } from '../common/MoneyInput';
 
 interface RecipeEditorModalProps {
   open: boolean;
@@ -157,12 +158,10 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
             </div>
             <div className="sm:col-span-3">
               <label className="block text-[12px] font-bold text-[#1E1B18] mb-1">Giá bán (đ)</label>
-              <input
-                type="number"
+              <MoneyInput
                 min={0}
-                step={1000}
                 value={form.price}
-                onChange={(e) => setForm({ ...form, price: Math.max(0, Number(e.target.value) || 0) })}
+                onChange={(val) => setForm({ ...form, price: val })}
                 className="w-full px-3.5 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[14px] font-extrabold text-[#D95D39] tabular-nums"
               />
             </div>

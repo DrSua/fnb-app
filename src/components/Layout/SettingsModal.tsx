@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Download, RotateCcw, Save, Upload, X } from 'lucide-react';
 import { StoreSettings } from '../../types/fnb';
 import { VIETNAM_BANKS } from '../../utils/vietqr';
+import { MoneyInput } from '../common/MoneyInput';
 
 interface SettingsModalProps {
   open: boolean;
@@ -93,12 +94,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <div>
               <label className="block text-[12px] font-semibold text-[#1E1B18] mb-1">Chi phí cố định/ngày (đ)</label>
-              <input
-                type="number"
+              <MoneyInput
                 min={0}
-                step={50000}
                 value={form.dailyFixedCost}
-                onChange={(e) => setForm({ ...form, dailyFixedCost: Number(e.target.value) || 0 })}
+                onChange={(val) => setForm({ ...form, dailyFixedCost: val })}
                 className="w-full px-3.5 py-2 rounded-xl border border-[#E5E0D7] bg-[#F7F5F0] text-[13.5px] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#D95D39]/30"
               />
             </div>

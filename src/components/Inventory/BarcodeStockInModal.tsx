@@ -13,6 +13,7 @@ import { Ingredient } from '../../types/fnb';
 import { calcMovingAverageCost, findIngredientByCode } from '../../engine/calculations';
 import { formatNumber, formatVnd, generateId } from '../../utils/format';
 import { playScanBeep } from '../../utils/qrCode';
+import { MoneyInput } from '../common/MoneyInput';
 
 export interface BatchStockInLine {
   ingredientId: string;
@@ -366,12 +367,10 @@ export const BarcodeStockInModal: React.FC<BarcodeStockInModalProps> = ({
                   <option value="hộp">hộp</option>
                   <option value="cái">cái</option>
                 </select>
-                <input
-                  type="number"
+                <MoneyInput
                   min={0}
-                  step={1000}
                   value={newPrice}
-                  onChange={(e) => setNewPrice(Number(e.target.value) || 0)}
+                  onChange={setNewPrice}
                   placeholder="Giá nhập"
                   className="sm:col-span-3 px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-[13px] tabular-nums"
                 />
@@ -457,18 +456,15 @@ export const BarcodeStockInModal: React.FC<BarcodeStockInModalProps> = ({
                             <span className="ml-1 text-[11px] text-[#665E55]">{ing.purchaseUnit}</span>
                           </td>
                           <td className="py-2.5 px-2 text-right">
-                            <input
-                              type="number"
+                            <MoneyInput
                               min={0}
-                              step={1000}
                               value={line.purchasePricePerUnit}
-                              onChange={(e) => {
-                                const val = Math.max(0, Number(e.target.value) || 0);
+                              onChange={(val) => {
                                 setLines((prev) =>
                                   prev.map((l, i) => (i === idx ? { ...l, purchasePricePerUnit: val } : l))
                                 );
                               }}
-                              className="w-24 px-2 py-1 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-right font-semibold tabular-nums"
+                              className="w-28 px-2 py-1 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-right font-semibold tabular-nums"
                             />
                           </td>
                           <td className="py-2.5 px-2 text-right text-[11.5px] text-[#1F7A5A] font-bold tabular-nums whitespace-nowrap">

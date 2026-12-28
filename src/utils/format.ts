@@ -28,11 +28,51 @@ export function formatCompactVnd(amount: number): string {
 }
 
 /**
+ * Định dạng số nguyên VNĐ có dấu chấm phân cách hàng nghìn để điền vào ô nhập tiền (VD: 8.500.000).
+ */
+export function formatMoneyInput(value: number): string {
+  const safe = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+  return safe.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Lấy số nguyên VNĐ từ chuỗi ô nhập tiền chỉ gồm chữ số / dấu phân cách.
+ */
+export function parseMoneyInputDigits(raw: string): number {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return 0;
+  const parsed = Number(digits);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(parsed));
+}
+
+/**
+ * Tự thêm dấu chấm hàng nghìn khi gõ số thuần trong ô hỗ trợ viết tắt (VD: 8500000 -> 8.500.000),
+ * đồng thời giữ nguyên nếu người dùng đang gõ dạng viết tắt như "8.5tr", "69k", "1,2 tỷ".
+ */
+export function formatLiveVietnameseMoneyText(raw: string): string {
+  if (!raw) return '';
+  if (/^\d[\d.\s]*$/.test(raw) && !/^\d{1,3}\.\d{0,2}$/.test(raw.trim())) {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  return raw;
+}
+
+/**
  * Chuyển chuỗi nhập tay kiểu Việt Nam ("8.5tr", "305k", "1,2 tỷ", "8.500.000", "8500000") thành số VNĐ.
  */
 export function parseVietnameseMoneyInput(raw: string): number | null {
   const cleaned = normalizeVietnamese(raw).replace(/\s+/g, '');
   if (!cleaned) return null;
+
+  // Xử lý chuỗi có dấu chấm phân cách hàng nghìn trước (VD: 69.000, 8.500.000, 1.200.000đ)
+  const groupedMatch = cleaned.match(/^([+-]?\d{1,3}(?:\.\d{3})+)(?:d|vnd)?$/);
+  if (groupedMatch) {
+    const n = Number(groupedMatch[1].replace(/\./g, ''));
+    return Number.isFinite(n) ? Math.round(n) : null;
+  }
 
   const unitMatch = cleaned.match(/^([+-]?\d+(?:[.,]\d+)?)(ty|t|tr|m|trieu|k|ngan|nghin|d|vnd)?$/);
   if (unitMatch) {

@@ -3,7 +3,14 @@ import { Calculator, Check, CheckCircle2, Cloud, Edit3, Layers, Rocket, ShieldCh
 import { BUSINESS_MODELS } from '../../data/models';
 import { BusinessModelId, BusinessModelMeta } from '../../types/fnb';
 import { calcBreakEven } from '../../engine/calculations';
-import { formatCompactVnd, formatPercent, formatVnd, parseVietnameseMoneyInput } from '../../utils/format';
+import {
+  formatCompactVnd,
+  formatLiveVietnameseMoneyText,
+  formatMoneyInput,
+  formatPercent,
+  formatVnd,
+  parseVietnameseMoneyInput,
+} from '../../utils/format';
 
 interface PlaybookViewProps {
   activeModel: BusinessModelMeta;
@@ -161,7 +168,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
                   <span className="font-extrabold text-[#D95D39] tabular-nums">{formatCompactVnd(fixedCost)}</span>
                   <button
                     type="button"
-                    onClick={() => openManual('fixedCost', formatCompactVnd(fixedCost))}
+                    onClick={() => openManual('fixedCost', formatMoneyInput(fixedCost))}
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E5E0D7] text-[10.5px] font-bold text-[#1E1B18] hover:border-[#D95D39]"
                   >
                     <Edit3 className="w-3 h-3" /> Điền tay
@@ -174,10 +181,10 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
                     type="text"
                     autoFocus
                     value={manualText}
-                    onChange={(e) => setManualText(e.target.value)}
+                    onChange={(e) => setManualText(formatLiveVietnameseMoneyText(e.target.value))}
                     onKeyDown={(e) => e.key === 'Enter' && applyManualFixedCost()}
-                    placeholder="VD: 8.5tr, 12tr, 45000000"
-                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px]"
+                    placeholder="VD: 8.500.000 hoặc 8.5tr"
+                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px] tabular-nums"
                   />
                   <button
                     type="button"
@@ -209,7 +216,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
                   <span className="font-extrabold text-[#D95D39] tabular-nums">{formatCompactVnd(avgOrderValue)}</span>
                   <button
                     type="button"
-                    onClick={() => openManual('avgOrder', formatCompactVnd(avgOrderValue))}
+                    onClick={() => openManual('avgOrder', formatMoneyInput(avgOrderValue))}
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E5E0D7] text-[10.5px] font-bold text-[#1E1B18] hover:border-[#D95D39]"
                   >
                     <Edit3 className="w-3 h-3" /> Điền tay
@@ -222,10 +229,10 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
                     type="text"
                     autoFocus
                     value={manualText}
-                    onChange={(e) => setManualText(e.target.value)}
+                    onChange={(e) => setManualText(formatLiveVietnameseMoneyText(e.target.value))}
                     onKeyDown={(e) => e.key === 'Enter' && applyManualAvgOrder()}
-                    placeholder="VD: 69k, 185k, 1.2tr"
-                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px]"
+                    placeholder="VD: 69.000 hoặc 69k"
+                    className="flex-1 px-2.5 py-1 rounded-lg bg-white border border-[#D95D39] text-[12px] tabular-nums"
                   />
                   <button
                     type="button"
