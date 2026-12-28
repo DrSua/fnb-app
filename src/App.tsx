@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Cloud, CloudOff, Loader2, Monitor, RefreshCw, Settings, Smartphone } from 'lucide-react';
+import { Cloud, CloudOff, Download, Loader2, Monitor, RefreshCw, Settings, Smartphone } from 'lucide-react';
 import {
   AppTab,
   BuffetCostingMode,
@@ -55,6 +55,8 @@ import { BatchStockInLine } from './components/Inventory/BarcodeStockInModal';
 import { BarcodeTrayOutModal } from './components/Inventory/BarcodeTrayOutModal';
 import { MobileConnectModal } from './components/Layout/MobileConnectModal';
 import { CloudSyncModal } from './components/Layout/CloudSyncModal';
+import { PwaInstallPopup } from './components/Layout/PwaInstallPopup';
+import { usePwaInstall } from './pwa/installPrompt';
 
 const VIEW_MODE_KEY = 'fnb_app_view_mode';
 
@@ -149,10 +151,65 @@ function PosApplication() {
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [globalToast, setGlobalToast] = useState<string | null>(null);
+  const {
+    platform: pwaPlatform,
+    isInstalled: isPwaInstalled,
+    canNativeInstall,
+    isDismissedRecently: isInstallDismissedRecently,
+    dismissAutoPopup: dismissInstallAutoPopup,
+    triggerInstall: triggerNativeInstall,
+  } = usePwaInstall();
+  const [installPopupState, setInstallPopupState] = useState<{ open: boolean; manual: boolean }>({
+    open: false,
+    manual: false,
+  });
 
   const showGlobalToast = (msg: string) => {
     setGlobalToast(msg);
     setTimeout(() => setGlobalToast(null), 3000);
+  };
+
+  // Tự động hiện popup cài đặt App sau khi mở trang (bỏ qua nếu đã cài hoặc đã chọn "Để sau" trong 24h)
+  useEffect(() => {
+    if (isPwaInstalled) {
+      setInstallPopupState({ open: false, manual: false });
+      return;
+    }
+    if (modelModalOpen || isInstallDismissedRecently) return;
+
+    const timer = setTimeout(() => {
+      setInstallPopupState((prev) => (prev.open ? prev : { open: true, manual: false }));
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [isPwaInstalled, modelModalOpen, isInstallDismissedRecently]);
+
+  // Nếu sự kiện `beforeinstallprompt` của Chrome về sau khi tải trang, hiện popup ngay để cài 1 chạm
+  useEffect(() => {
+    if (!canNativeInstall || isPwaInstalled || modelModalOpen || isInstallDismissedRecently) return;
+    setInstallPopupState((prev) => (prev.open ? prev : { open: true, manual: false }));
+  }, [canNativeInstall, isPwaInstalled, modelModalOpen, isInstallDismissedRecently]);
+
+  const handleOpenInstallAction = () => {
+    if (canNativeInstall) {
+      void triggerNativeInstall().then((outcome) => {
+        if (outcome === 'accepted') {
+          showGlobalToast('Đang cài đặt F&B App lên màn hình chính...');
+          setInstallPopupState({ open: false, manual: false });
+        } else if (outcome === 'unavailable') {
+          setInstallPopupState({ open: true, manual: true });
+        }
+      });
+      return;
+    }
+    setInstallPopupState({ open: true, manual: true });
+  };
+
+  const handleDismissInstallPopup = () => {
+    const wasManual = installPopupState.manual;
+    setInstallPopupState({ open: false, manual: false });
+    if (!wasManual) {
+      dismissInstallAutoPopup();
+    }
   };
 
   const model = BUSINESS_MODEL_MAP[state.modelId];
@@ -915,6 +972,20 @@ function PosApplication() {
               </button>
             </>
           )}
+          {!isPwaInstalled && (
+            <button
+              type="button"
+              onClick={handleOpenInstallAction}
+              className={`inline-flex items-center gap-1 ${
+                isMobileLayout ? 'p-2 text-[11px]' : 'px-2.5 py-2 text-[11.5px]'
+              } rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white font-bold transition-colors`}
+              title="Cài đặt F&B App lên màn hình chính"
+              aria-label="Cài App"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {!isMobileLayout && <span>Cài App</span>}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCloudModalOpen(true)}
@@ -1044,6 +1115,15 @@ function PosApplication() {
             </div>
 
             <div className="flex items-center gap-2">
+              {!isPwaInstalled && (
+                <button
+                  type="button"
+                  onClick={handleOpenInstallAction}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12px] font-bold transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" /> Cài App
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setCloudModalOpen(true)}
@@ -1123,7 +1203,19 @@ function PosApplication() {
 
       <MobileConnectModal
         open={mobileConnectOpen}
+        canNativeInstall={canNativeInstall}
+        onTriggerInstall={handleOpenInstallAction}
         onClose={() => setMobileConnectOpen(false)}
+      />
+
+      <PwaInstallPopup
+        open={installPopupState.open && !isPwaInstalled}
+        manualMode={installPopupState.manual}
+        platform={pwaPlatform}
+        canNativeInstall={canNativeInstall}
+        onInstallNative={triggerNativeInstall}
+        onDismiss={handleDismissInstallPopup}
+        onInstalledToast={showGlobalToast}
       />
 
       <CloudSyncModal

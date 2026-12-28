@@ -1,19 +1,51 @@
 {
+  "id": "./",
   "name": "F&B App — Quản lý bán hàng & Giá vốn",
   "short_name": "F&B App",
-  "description": "Ứng dụng quản lý bán hàng POS, kho nguyên liệu, QR gọi món & giá vốn chuyên nghiệp cho quán F&B",
+  "lang": "vi",
+  "description": "Ứng dụng quản lý bán hàng POS, kho nguyên liệu, QR gọi món 4G/5G & tính giá vốn chuyên nghiệp cho quán F&B",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
   "background_color": "#F7F5F0",
   "theme_color": "#1E1B18",
+  "categories": ["business", "food", "finance", "productivity"],
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./screenshot-mobile.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Bán hàng POS & theo dõi lãi gộp ngay trên điện thoại"
+    },
+    {
+      "src": "./screenshot-desktop.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Dashboard bán hàng, giá vốn & đơn QR đồng bộ Cloud"
     }
   ]
 }

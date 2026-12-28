@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, QrCode, Smartphone, Wifi, X } from 'lucide-react';
+import { Check, Copy, Download, QrCode, Smartphone, Wifi, X } from 'lucide-react';
 import { generateQrDataUrl, getAppBaseUrl } from '../../utils/qrCode';
 
 interface MobileConnectModalProps {
   open: boolean;
+  canNativeInstall?: boolean;
+  onTriggerInstall?: () => void;
   onClose: () => void;
 }
 
-export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({ open, onClose }) => {
+export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({
+  open,
+  canNativeInstall = false,
+  onTriggerInstall,
+  onClose,
+}) => {
   const [url, setUrl] = useState<string>(getAppBaseUrl);
   const [qrImg, setQrImg] = useState<string>('');
   const [copied, setCopied] = useState(false);
@@ -96,6 +103,19 @@ export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({ open, on
               </div>
             )}
           </div>
+
+          {canNativeInstall && onTriggerInstall && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onTriggerInstall();
+              }}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+            >
+              <Download className="w-4 h-4" /> Cài App ngay trên máy này
+            </button>
+          )}
 
           <div className="space-y-2.5 text-[12.5px]">
             <div className="font-bold text-[#1E1B18] flex items-center gap-1.5">

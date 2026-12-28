@@ -1,9 +1,21 @@
-// Service worker nhẹ (chỉ đăng ký ở bản production) giúp cài F&B App lên màn hình chính điện thoại
-const CACHE_NAME = 'fnb-app-shell-v1';
+// Service worker (chỉ đăng ký ở bản production) giúp cài F&B App thành Web App / WebAPK và mở nhanh kể cả khi mất mạng
+const CACHE_NAME = 'fnb-app-shell-v2';
+const PRECACHE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png',
+  './icon.svg',
+];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(['./', './icon.svg', './manifest.webmanifest']).catch(() => {})));
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS).catch(() => {}))
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -21,7 +33,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Chiến lược network-first: luôn lấy bản mới nếu có mạng, dự phòng cache khi offline
+  // Chiến lược network-first: luôn ưu tiên bản mới nhất khi có mạng, dự phòng cache khi offline
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -31,6 +43,10 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('./')))
+      .catch(() =>
+        caches
+          .match(req)
+          .then((cached) => cached || caches.match('./index.html') || caches.match('./'))
+      )
   );
 });
