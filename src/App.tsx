@@ -1129,7 +1129,7 @@ function PosApplication() {
   const tabTitles: Record<AppTab, string> = {
     overview: 'Tổng Quan',
     pos: 'Bán Hàng',
-    inventory: 'Kho',
+    inventory: 'Hàng Hóa',
     menu: 'Menu',
     analytics: 'Báo cáo',
   };

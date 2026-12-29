@@ -49,13 +49,13 @@ export const MenuView: React.FC<MenuViewProps> = ({
   }, [state.menuItems, search]);
 
   return (
-    <div className="space-y-3.5">
-      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+    <div className="space-y-2.5">
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-black text-[15.5px] text-[#1E1B18]">Thực đơn &amp; Định mức giá vốn</h2>
-          <p className="text-[11.5px] text-[#665E55] mt-0.5">
+          <h2 className="font-semibold text-[15px] text-[#1E1B18]">Thực đơn &amp; Định mức giá vốn</h2>
+          <p className="text-[11px] text-[#665E55]">
             Food Cost chuẩn <strong>{model.shortName}</strong>:{' '}
-            <span className="font-bold text-[#1F7A5A]">
+            <span className="font-semibold text-[#1F7A5A]">
               {model.benchmarkMin}%–{model.benchmarkMax}%
             </span>
           </p>
@@ -73,156 +73,128 @@ export const MenuView: React.FC<MenuViewProps> = ({
           </div>
           <button
             type="button"
-            onClick={onOpenBuffetConfig}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#14110E] hover:bg-[#2A2319] text-[#F3CF6B] border border-[#D4AF37]/50 text-[12px] font-extrabold shrink-0 transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5" /> Combo Buffet
-          </button>
-          <button
-            type="button"
             onClick={() => {
               setEditingItem(null);
               setEditorOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12.5px] font-bold shrink-0"
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12.5px] font-medium shrink-0 whitespace-nowrap"
           >
             <Plus className="w-4 h-4" /> Thêm món
           </button>
         </div>
       </div>
 
-      {/* Thẻ đóng gói dịch vụ Combo Buffet (bật/tắt & chọn cách tính vốn riêng ngay trong mọi mô hình) */}
+      {/* Thanh cấu hình gói Combo Buffet thu gọn 1 dòng */}
       {isBuffetActive ? (
-        <div className="rounded-2xl bg-[#14110E] text-white border border-[#D4AF37]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#F3CF6B] text-[10.5px] font-bold">
-                <Sparkles className="w-3 h-3" /> Đang bật Combo Buffet
-              </span>
-              <span className="font-extrabold text-[13.5px] text-white truncate">
-                {state.buffetService?.name || 'Combo Buffet Tự Chọn'}
-              </span>
-            </div>
-            <div className="text-[11.5px] text-[#C8C0B4]">
-              {(state.buffetTiers ?? []).map((t) => `${t.shortName} (${formatVnd(t.adultPrice)})`).join(' • ')} •{' '}
-              <strong className="text-[#6EE7B7]">
-                {buffetCostingMode === 'tray_issue' ? 'Tính vốn: Xuất bịch tủ đông' : 'Tính vốn: Chốt cân cuối ca'}
-              </strong>{' '}
-              • {buffetPoolIngCount} NL trong rổ Buffet
-            </div>
+        <div className="rounded-xl bg-[#14110E] text-white border border-[#D4AF37]/40 px-3 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 text-[11.5px]">
+            <Sparkles className="w-3.5 h-3.5 text-[#F3CF6B] shrink-0" />
+            <span className="font-semibold text-[#F3CF6B] shrink-0">Combo Buffet</span>
+            <span className="text-[#C8C0B4] truncate">
+              • {buffetCostingMode === 'tray_issue' ? 'Xuất bịch' : 'Chốt cân ca'} • {buffetPoolIngCount} NL
+            </span>
           </div>
           <button
             type="button"
             onClick={onOpenBuffetConfig}
-            className="px-3 py-1.5 rounded-xl bg-[#D4AF37] hover:bg-[#E5C158] text-[#14110E] text-[12px] font-extrabold shrink-0 transition-colors"
+            className="px-2.5 py-1 rounded-lg bg-[#D4AF37] hover:bg-[#E5C158] text-[#14110E] text-[11px] font-semibold shrink-0 transition-colors"
           >
-            Cấu hình gói
+            Cấu hình
           </button>
         </div>
       ) : (
-        <div className="rounded-2xl bg-[#FAF6EA] border border-[#D4AF37]/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[12px] text-[#4A433C]">
-            <strong className="text-[#14110E]">Quán có bán kèm Combo Buffet</strong> (VD: Viên chiên 69K–79K, Topping 49K)? Đóng gói thành sản phẩm dịch vụ riêng với cách tính giá vốn riêng!
+        <div className="rounded-xl bg-[#FAF6EA] border border-[#D4AF37]/40 px-3 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0 text-[11.5px] text-[#4A433C]">
+            <Sparkles className="w-3.5 h-3.5 text-[#B5891B] shrink-0" />
+            <span className="truncate">
+              <strong className="text-[#14110E]">Combo Buffet:</strong> Đang tắt
+            </span>
           </div>
           <button
             type="button"
             onClick={onOpenBuffetConfig}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14110E] hover:bg-[#2A2319] text-[#F3CF6B] text-[11.5px] font-extrabold shrink-0"
+            className="px-2.5 py-1 rounded-lg bg-[#14110E] text-[#F3CF6B] text-[11px] font-medium shrink-0"
           >
-            <Sparkles className="w-3.5 h-3.5" /> Bật Combo Buffet
+            Bật Combo Buffet
           </button>
         </div>
       )}
 
       {isMobileLayout ? (
-        /* Giao diện thẻ (Card) gọn gàng chuẩn Mobile App */
-        <div className="space-y-2.5">
+        /* Danh sách gọn 1 hàng chính + 1 hàng phụ cho Mobile App */
+        <div className="bg-white rounded-2xl border border-[#E5E0D7] divide-y divide-[#F2EFE9] overflow-hidden">
           {filtered.map((item) => {
             const dine = calcItemCostBreakdown(item, ingMap, { orderType: 'dine_in', effectivePrice: item.price });
-            const take = calcItemCostBreakdown(item, ingMap, { orderType: 'takeaway', effectivePrice: item.price });
             const fc = item.price > 0 ? (dine.totalCogs / item.price) * 100 : 0;
             const healthy = fc <= model.benchmarkMax;
             const warning = fc > model.benchmarkMax && fc <= model.benchmarkMax + 5;
-            const barColor = healthy ? 'bg-[#1F7A5A]' : warning ? 'bg-[#D98A16]' : 'bg-[#C93B3B]';
             const textColor = healthy ? 'text-[#1F7A5A]' : warning ? 'text-[#9A6008]' : 'text-[#C93B3B]';
+            const isPool = usesBuffetPoolCosting(item);
 
             return (
-              <div key={item.id} className="bg-white rounded-2xl border border-[#E5E0D7] p-3.5 space-y-2.5">
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <MenuItemThumb item={item} className="w-10 h-10 rounded-xl bg-[#F7F5F0] text-xl" />
-                    <div className="min-w-0">
-                      <div className="font-bold text-[13.5px] text-[#1E1B18] leading-snug">{item.name}</div>
-                      <div className="text-[11px] text-[#8C8276]">
-                        {item.category} • {item.recipe.length} NL chính
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onToggleMenuActive(item.id)}
-                    className={`w-10 h-5 rounded-full transition-colors p-0.5 shrink-0 ${
-                      item.active ? 'bg-[#1F7A5A]' : 'bg-[#C8C0B4]'
-                    }`}
-                  >
-                    <div
-                      className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                        item.active ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
-                </div>
+              <div key={item.id} className="px-3 py-2.5 flex items-center justify-between gap-2.5">
+                <MenuItemThumb item={item} className="w-10 h-10 rounded-xl bg-[#F7F5F0] text-lg" />
 
-                <div className="grid grid-cols-3 gap-2 text-[11.5px] bg-[#FAF8F5] rounded-xl p-2.5">
-                  <div>
-                    <div className="text-[#8C8276] text-[10.5px]">Giá bán</div>
-                    <div className="font-extrabold text-[#D95D39] tabular-nums">
-                      {item.price === 0 ? '0đ' : formatCompactVnd(item.price)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[#8C8276] text-[10.5px]">Vốn quán / MV</div>
-                    <div className="font-bold tabular-nums text-[#1E1B18]">
-                      {formatCompactVnd(dine.totalCogs)} / {formatCompactVnd(take.totalCogs)}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[#8C8276] text-[10.5px]">Giá App (-25%)</div>
-                    <div className="font-bold tabular-nums text-[#00875A]">
-                      {item.price > 0 ? formatCompactVnd(calcRecommendedDeliveryPrice(item.price, 25)) : '—'}
-                    </div>
-                  </div>
-                </div>
-
-                {usesBuffetPoolCosting(item) ? (
-                  <div className="text-[11px] font-bold text-[#9E7318] bg-[#FCF5DE] border border-[#D4AF37]/35 rounded-xl px-2.5 py-1.5">
-                    Combo Buffet • {buffetCostingMode === 'tray_issue' ? 'Tính vốn xuất bịch tủ đông' : 'Tính vốn chốt cân cuối ca'}
-                  </div>
-                ) : item.price > 0 ? (
-                  <div>
-                    <div className="flex justify-between text-[11px] font-bold mb-1">
-                      <span className={textColor}>Food Cost: {formatPercent(fc)}</span>
-                      <span className="text-[#665E55]">Lãi {formatVnd(item.price - dine.totalCogs)}</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-[#EFECE6] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${barColor}`}
-                        style={{ width: `${Math.min(100, (fc / 60) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-
-                <button
-                  type="button"
+                <div
+                  className="flex-1 min-w-0 cursor-pointer"
                   onClick={() => {
                     setEditingItem(item);
                     setEditorOpen(true);
                   }}
-                  className="w-full py-2 rounded-xl bg-[#FDEEE9] text-[#D95D39] text-[12px] font-bold inline-flex items-center justify-center gap-1.5"
                 >
-                  <Edit2 className="w-3.5 h-3.5" /> Sửa công thức (BOM)
-                </button>
+                  <div className="font-semibold text-[13.5px] text-[#1E1B18] leading-snug truncate">
+                    {item.name}
+                  </div>
+                  <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-0.5 text-[11px] tabular-nums">
+                    <span className="font-semibold text-[#D95D39]">
+                      {item.price === 0 ? '0đ' : formatCompactVnd(item.price)}
+                    </span>
+                    {isPool ? (
+                      <span className="px-1.5 py-0.5 rounded-md bg-[#FCF5DE] border border-[#D4AF37]/35 text-[#9E7318] text-[10px] font-medium">
+                        Buffet • {buffetCostingMode === 'tray_issue' ? 'Xuất bịch' : 'Chốt cân'}
+                      </span>
+                    ) : item.price > 0 ? (
+                      <>
+                        <span className="text-[#665E55]">
+                          Vốn {formatCompactVnd(dine.totalCogs)} • Lãi {formatCompactVnd(item.price - dine.totalCogs)}
+                        </span>
+                        <span className={`font-semibold ${textColor}`}>
+                          FC {Math.round(fc)}%
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[#8C8276]">{item.category}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingItem(item);
+                      setEditorOpen(true);
+                    }}
+                    className="w-8 h-8 rounded-xl bg-[#FDEEE9] text-[#D95D39] flex items-center justify-center"
+                    aria-label={`Sửa công thức ${item.name}`}
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleMenuActive(item.id)}
+                    className={`w-9 h-5 rounded-full transition-colors p-0.5 shrink-0 ${
+                      item.active ? 'bg-[#1F7A5A]' : 'bg-[#C8C0B4]'
+                    }`}
+                    aria-label={item.active ? `Tạm ngưng ${item.name}` : `Mở bán ${item.name}`}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                        item.active ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
             );
           })}

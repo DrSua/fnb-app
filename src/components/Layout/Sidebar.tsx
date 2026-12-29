@@ -26,7 +26,7 @@ interface SidebarProps {
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'overview', label: 'Tổng Quan', shortLabel: 'Tổng Quan', icon: LayoutDashboard },
   { id: 'pos', label: 'Bán Hàng', shortLabel: 'Bán Hàng', icon: ShoppingBag },
-  { id: 'inventory', label: 'Kho', shortLabel: 'Kho', icon: Package },
+  { id: 'inventory', label: 'Hàng Hóa', shortLabel: 'Hàng Hóa', icon: Package },
   { id: 'menu', label: 'Menu', shortLabel: 'Menu', icon: UtensilsCrossed },
   { id: 'analytics', label: 'Báo cáo', shortLabel: 'Báo cáo', icon: BarChart3 },
 ];
@@ -142,7 +142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <nav
-      className={`${navPosition} z-40 bg-[#1E1B18] border-t border-white/10 px-0.5 pt-1.5 pb-safe flex items-center justify-around select-none`}
+      className={`${navPosition} z-40 bg-[#1E1B18] border-t border-white/10 px-1 pt-2 pb-safe flex items-center justify-around select-none`}
     >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
@@ -152,20 +152,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             key={item.id}
             type="button"
             onClick={() => onSelectTab(item.id)}
-            className={`relative flex-1 min-w-0 flex flex-col items-center gap-0.5 py-1 rounded-xl text-[9px] leading-tight transition-all ${
-              isActive ? 'text-white font-black' : 'text-[#A8A095] font-bold'
+            className={`relative flex-1 min-w-0 flex flex-col items-center gap-1 py-1 rounded-xl text-[11px] leading-tight transition-all ${
+              isActive ? 'text-[#F3CF6B] font-semibold' : 'text-[#B8AFA2] font-normal'
             }`}
           >
             <span
-              className={`px-2 py-1 rounded-full transition-colors ${
+              className={`px-3 py-1 rounded-2xl transition-colors ${
                 isActive ? 'bg-[#D95D39] text-white' : ''
               }`}
             >
-              <Icon className="w-[16px] h-[16px]" />
+              <Icon className="w-[21px] h-[21px]" />
             </span>
-            <span className="truncate max-w-full px-0.5">{item.shortLabel}</span>
+            <span className="whitespace-nowrap tracking-tight">{item.shortLabel}</span>
             {item.id === 'inventory' && lowStockCount > 0 && (
-              <span className="absolute top-0 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[#C93B3B] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+              <span className="absolute top-0.5 right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C93B3B] text-white text-[9.5px] font-semibold flex items-center justify-center tabular-nums">
                 {lowStockCount}
               </span>
             )}
