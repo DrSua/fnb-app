@@ -15,6 +15,7 @@ interface SidebarProps {
   onSelectTab: (tab: AppTab) => void;
   model: BusinessModelMeta;
   storeName: string;
+  storeLogoUrl?: string;
   lowStockCount: number;
   isMobileLayout: boolean;
   isPcPreviewFrame: boolean; // true khi đang xem khung điện thoại trên màn hình máy tính
@@ -35,6 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectTab,
   model,
   storeName,
+  storeLogoUrl,
   lowStockCount,
   isMobileLayout,
   isPcPreviewFrame,
@@ -47,9 +49,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <aside className="flex w-[224px] xl:w-[244px] shrink-0 flex-col bg-[#1E1B18] text-[#F7F5F0] h-screen sticky top-0 border-r border-black/10 select-none">
         <div className="px-5 pt-5 pb-4 flex items-center gap-3">
           <img
-            src="./icon-192.png"
-            alt="FnB App"
-            className="w-10 h-10 rounded-xl shadow-lg shadow-[#D4AF37]/25 ring-1 ring-[#D4AF37]/45 shrink-0 object-cover"
+            src={storeLogoUrl || './icon-192.png'}
+            alt={storeName}
+            className="w-10 h-10 rounded-xl shadow-lg shadow-[#D4AF37]/25 ring-1 ring-[#D4AF37]/45 shrink-0 object-cover bg-[#14110E]"
           />
           <div className="min-w-0">
             <div className="font-black text-[17px] tracking-tight leading-tight text-white">

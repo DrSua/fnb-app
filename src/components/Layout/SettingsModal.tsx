@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { Download, RotateCcw, Save, Upload, X } from 'lucide-react';
-import { StoreSettings } from '../../types/fnb';
+import { Download, ImagePlus, RefreshCw, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
+import { BusinessModelMeta, StoreSettings } from '../../types/fnb';
 import { VIETNAM_BANKS } from '../../utils/vietqr';
 import { MoneyInput } from '../common/MoneyInput';
 
 interface SettingsModalProps {
   open: boolean;
   settings: StoreSettings;
+  model: BusinessModelMeta;
+  onOpenModelSwitcher: () => void;
   onSave: (settings: StoreSettings) => void;
   onExportJson: () => void;
   onImportJson: (jsonText: string) => void;
@@ -14,9 +16,58 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
+function resizeLogoImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không đọc được file ảnh.'));
+    reader.onload = () => {
+      const src = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => reject(new Error('File ảnh không hợp lệ.'));
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Trình duyệt không hỗ trợ xử lý ảnh.'));
+          return;
+        }
+        ctx.clearRect(0, 0, size, size);
+        const scale = Math.min(size / img.width, size / img.height);
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
+        const dx = (size - drawW) / 2;
+        const dy = (size - drawH) / 2;
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+
+        let dataUrl = canvas.toDataURL('image/png');
+        if (dataUrl.length > 160_000) {
+          const jpgCanvas = document.createElement('canvas');
+          jpgCanvas.width = size;
+          jpgCanvas.height = size;
+          const jpgCtx = jpgCanvas.getContext('2d');
+          if (jpgCtx) {
+            jpgCtx.fillStyle = '#14110E';
+            jpgCtx.fillRect(0, 0, size, size);
+            jpgCtx.drawImage(img, dx, dy, drawW, drawH);
+            dataUrl = jpgCanvas.toDataURL('image/jpeg', 0.85);
+          }
+        }
+        resolve(dataUrl);
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   settings,
+  model,
+  onOpenModelSwitcher,
   onSave,
   onExportJson,
   onImportJson,
@@ -26,6 +77,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [form, setForm] = useState<StoreSettings>(settings);
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const logoFileRef = useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     if (open) {
@@ -58,13 +110,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     e.target.value = '';
   };
 
+  const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeLogoImageFile(file);
+      setForm((prev) => ({ ...prev, storeLogoUrl: dataUrl }));
+      setMessage('Đã tải ảnh logo lên. Bấm "Lưu cài đặt" để áp dụng.');
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Không tải được ảnh logo.');
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto">
         <div className="px-6 py-4 bg-[#1E1B18] text-white flex items-center justify-between">
           <div>
             <h2 className="font-black text-lg">Cài đặt cửa hàng &amp; Sao lưu</h2>
-            <p className="text-[12px] text-[#B8AFA2]">Thông tin in hóa đơn K80, tài khoản nhận VietQR &amp; dữ liệu</p>
+            <p className="text-[12px] text-[#B8AFA2]">Logo, tên quán, mô hình bán, hóa đơn K80 &amp; dữ liệu</p>
           </div>
           <button onClick={onClose} className="p-2 rounded-xl hover:bg-white/10">
             <X className="w-5 h-5" />
@@ -72,6 +137,80 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+          {/* Logo quán tùy chỉnh */}
+          <div className="rounded-2xl border border-[#E5E0D7] bg-[#FAF8F5] p-3.5 flex items-center gap-3.5">
+            <img
+              src={form.storeLogoUrl || './icon-192.png'}
+              alt="Logo quán"
+              className="w-16 h-16 rounded-2xl object-cover ring-1 ring-[#D4AF37]/55 bg-[#14110E] shrink-0"
+            />
+            <div className="flex-1 min-w-0 space-y-2">
+              <div>
+                <div className="text-[12.5px] font-semibold text-[#1E1B18]">Logo quán (thanh trên cùng)</div>
+                <div className="text-[11px] text-[#8C8276]">
+                  Ảnh tự thu gọn 256×256 để lưu nhẹ và đồng bộ Cloud.
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => logoFileRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14110E] text-[#F3CF6B] text-[12px] font-medium hover:bg-[#2A2319] transition-colors"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  Tải ảnh logo
+                </button>
+                <input
+                  ref={logoFileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleLogoFileChange}
+                  className="hidden"
+                />
+                {form.storeLogoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForm((prev) => ({ ...prev, storeLogoUrl: undefined }));
+                      setMessage('Đã đưa logo về mặc định. Bấm "Lưu cài đặt" để áp dụng.');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-[#E5E0D7] text-[11.5px] text-[#665E55] hover:text-[#C93B3B] hover:border-[#C93B3B]/40 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Về mặc định
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Mô hình kinh doanh đang bán (đưa từ thanh trên cùng vào đây) */}
+          <div className="rounded-2xl border border-[#D4AF37]/45 bg-[#FCF5DE]/60 p-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-white border border-[#E5E0D7] flex items-center justify-center text-xl shrink-0">
+                {model.emoji}
+              </span>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium text-[#7D4D06] uppercase tracking-wider">
+                  Mô hình đang bán
+                </div>
+                <div className="text-[13.5px] font-semibold text-[#1E1B18] truncate">{model.name}</div>
+                <div className="text-[11px] text-[#665E55] truncate">{model.costingBadge}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenModelSwitcher();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12px] font-medium shrink-0 transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Đổi mô hình
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2">
               <label className="block text-[12px] font-semibold text-[#1E1B18] mb-1">Tên quán (in trên hóa đơn)</label>

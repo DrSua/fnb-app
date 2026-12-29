@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, RefreshCw, Settings, Smartphone, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, Settings, Smartphone, X } from 'lucide-react';
 import {
   AppTab,
   BuffetCostingMode,
@@ -1074,7 +1074,7 @@ function PosApplication() {
           isMobileLayout ? 'px-3.5 py-2.5 pt-safe' : 'px-4 sm:px-6 py-3'
         } flex items-center justify-between gap-2 shrink-0`}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 flex-1 min-w-0">
           {(activeTab !== 'overview' || tabHistory.length > 0) && (
             <button
               type="button"
@@ -1086,30 +1086,17 @@ function PosApplication() {
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
-          {isMobileLayout && (
-            <img
-              src="./icon-192.png"
-              alt="FnB App"
-              className="w-8 h-8 rounded-xl ring-1 ring-[#D4AF37]/45 shadow-sm shrink-0 object-cover"
-            />
-          )}
-          <div className="min-w-0">
-            <h1
-              className={`font-black ${
-                isMobileLayout ? 'text-[16px]' : 'text-[17px] sm:text-[19px]'
-              } tracking-tight text-[#1E1B18] truncate`}
-            >
-              {tabTitles[activeTab]}
+          <img
+            src={state.settings.storeLogoUrl || './icon-192.png'}
+            alt={state.settings.storeName}
+            className="w-9 h-9 rounded-xl ring-1 ring-[#D4AF37]/55 shadow-sm shrink-0 object-cover bg-[#14110E]"
+          />
+          <div className="min-w-0 flex-1">
+            <h1 className="font-semibold text-[15px] sm:text-[17px] leading-snug text-[#B28114] break-words">
+              {state.settings.storeName}
             </h1>
-            <div className="text-[11px] text-[#665E55] truncate flex items-center gap-1">
-              <span>{model.emoji}</span>
-              <span className="font-semibold text-[#1E1B18] truncate">{state.settings.storeName}</span>
-              {!isMobileLayout && (
-                <>
-                  <span className="hidden sm:inline">•</span>
-                  <span className="hidden sm:inline truncate">{model.costingBadge}</span>
-                </>
-              )}
+            <div className="text-[11px] text-[#665E55] leading-tight">
+              {tabTitles[activeTab]}
             </div>
           </div>
         </div>
@@ -1188,24 +1175,16 @@ function PosApplication() {
           </button>
           <button
             type="button"
-            onClick={() => setModelModalOpen(true)}
-            className={`inline-flex items-center gap-1 ${
-              isMobileLayout ? 'px-2.5 py-1.5 text-[11px]' : 'px-3 py-2 text-[12px]'
-            } rounded-xl bg-white border border-[#E5E0D7] hover:border-[#D95D39] font-bold text-[#1E1B18] transition-colors`}
+            onClick={() => setSettingsOpen(true)}
+            className={`${
+              isMobileLayout ? 'p-2' : 'inline-flex items-center gap-1.5 px-2.5 py-2 text-[11.5px] font-bold'
+            } rounded-xl bg-white border border-[#E5E0D7] hover:border-[#D4AF37] text-[#1E1B18] transition-colors`}
+            aria-label="Cài đặt"
+            title="Cài đặt logo, tên quán & đổi mô hình"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#D95D39]" />
-            <span>{isMobileLayout ? model.shortName : 'Đổi mô hình'}</span>
+            <Settings className="w-4 h-4" />
+            {!isMobileLayout && <span>Cài đặt</span>}
           </button>
-          {isMobileLayout && (
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="p-2 rounded-xl bg-white border border-[#E5E0D7] text-[#1E1B18]"
-              aria-label="Cài đặt"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-          )}
         </div>
       </header>
 
@@ -1368,6 +1347,7 @@ function PosApplication() {
               onSelectTab={navigateToTab}
               model={model}
               storeName={state.settings.storeName}
+              storeLogoUrl={state.settings.storeLogoUrl}
               lowStockCount={lowStockCount}
               isMobileLayout={true}
               isPcPreviewFrame={true}
@@ -1385,6 +1365,7 @@ function PosApplication() {
               onSelectTab={navigateToTab}
               model={model}
               storeName={state.settings.storeName}
+              storeLogoUrl={state.settings.storeLogoUrl}
               lowStockCount={lowStockCount}
               isMobileLayout={false}
               isPcPreviewFrame={false}
@@ -1401,6 +1382,7 @@ function PosApplication() {
               onSelectTab={navigateToTab}
               model={model}
               storeName={state.settings.storeName}
+              storeLogoUrl={state.settings.storeLogoUrl}
               lowStockCount={lowStockCount}
               isMobileLayout={true}
               isPcPreviewFrame={false}
@@ -1450,6 +1432,8 @@ function PosApplication() {
       <SettingsModal
         open={settingsOpen}
         settings={state.settings}
+        model={model}
+        onOpenModelSwitcher={() => setModelModalOpen(true)}
         onSave={handleSaveSettings}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}

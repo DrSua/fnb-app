@@ -315,6 +315,7 @@ export interface BuffetShiftProfitResult {
 
 export interface StoreSettings {
   storeName: string;
+  storeLogoUrl?: string; // Ảnh logo quán tùy chỉnh (Data URL đã nén)
   address: string;
   phone: string;
   bankBin: string;
