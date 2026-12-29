@@ -17,6 +17,7 @@ import {
   isBuffetModel,
   isBuffetServiceActive,
   isDishUnlockedForTier,
+  usesBuffetPoolCosting,
 } from './calculations';
 import { BuffetTierConfig, DeliveryChannel, Ingredient, MenuItem, Order, StockMovement } from '../types/fnb';
 
@@ -481,5 +482,29 @@ describe('F&B Calculation Engine', () => {
     expect(res.poolStandardCost).toBe(50000);
     expect(res.addonDirectCost).toBe(12000);
     expect(res.totalActualCogs).toBe(62000);
+  });
+
+  it('ưu tiên tính giá vốn BOM bình thường khi món đã có định lượng nguyên liệu chính', () => {
+    const ticketWithoutBom: MenuItem = {
+      id: 'bf_1',
+      name: 'Vé Buffet 69K',
+      category: 'Combo Buffet',
+      price: 69000,
+      imageEmoji: '🍢',
+      description: '',
+      active: true,
+      isBuffetPackage: true,
+      buffetTierId: 'standard',
+      recipe: [],
+      takeawayPackaging: [],
+    };
+    const ticketWithBom: MenuItem = {
+      ...ticketWithoutBom,
+      recipe: [{ ingredientId: 'ing_1', qty: 100 }],
+    };
+
+    expect(usesBuffetPoolCosting(ticketWithoutBom)).toBe(true);
+    expect(usesBuffetPoolCosting(ticketWithBom)).toBe(false);
+    expect(usesBuffetPoolCosting(null)).toBe(false);
   });
 });

@@ -117,7 +117,15 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
-    onSave({ ...form, name: form.name.trim(), category: form.category.trim() || 'Chung' });
+    const hasCoreRecipe = form.recipe.length > 0;
+    onSave({
+      ...form,
+      name: form.name.trim(),
+      category: form.category.trim() || 'Chung',
+      ...(hasCoreRecipe
+        ? { isBuffetPackage: false, buffetTierId: undefined, isChildTicket: undefined }
+        : {}),
+    });
     onClose();
   };
 
@@ -221,6 +229,12 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
                 <Plus className="w-3.5 h-3.5" /> Thêm dòng
               </button>
             </div>
+
+            {form.isBuffetPackage && form.recipe.length > 0 && (
+              <div className="rounded-xl bg-[#E6F4EE] border border-[#1F7A5A]/30 px-3 py-2 text-[12px] text-[#1F7A5A] font-medium">
+                Món đã cài định lượng nguyên liệu chính → khi lưu sẽ tính giá vốn &amp; lợi nhuận theo công thức BOM bình thường (bỏ tính theo Combo Buffet xuất bịch tủ đông).
+              </div>
+            )}
 
             {form.recipe.length === 0 ? (
               <div className="text-[12px] text-[#8C8276] italic py-2">Chưa có nguyên liệu nào.</div>

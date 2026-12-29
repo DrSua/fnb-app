@@ -6,6 +6,7 @@ import {
   calcRecommendedDeliveryPrice,
   getEffectiveBuffetCostingMode,
   isBuffetServiceActive,
+  usesBuffetPoolCosting,
 } from '../../engine/calculations';
 import { formatCompactVnd, formatPercent, formatVnd, normalizeVietnamese } from '../../utils/format';
 import { RecipeEditorModal } from './RecipeEditorModal';
@@ -194,7 +195,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   </div>
                 </div>
 
-                {item.isBuffetPackage ? (
+                {usesBuffetPoolCosting(item) ? (
                   <div className="text-[11px] font-bold text-[#9E7318] bg-[#FCF5DE] border border-[#D4AF37]/35 rounded-xl px-2.5 py-1.5">
                     Combo Buffet • {buffetCostingMode === 'tray_issue' ? 'Tính vốn xuất bịch tủ đông' : 'Tính vốn chốt cân cuối ca'}
                   </div>
@@ -281,7 +282,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                         )}
                       </td>
                       <td className="py-3 px-2.5">
-                        {item.isBuffetPackage ? (
+                        {usesBuffetPoolCosting(item) ? (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FCF5DE] border border-[#D4AF37]/35 text-[#9E7318] text-[10.5px] font-bold whitespace-nowrap">
                             Combo Buffet • {buffetCostingMode === 'tray_issue' ? 'Xuất bịch' : 'Chốt cân ca'}
                           </span>

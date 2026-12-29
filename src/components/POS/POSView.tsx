@@ -43,6 +43,7 @@ import {
   isBuffetModel,
   isBuffetServiceActive,
   isDishUnlockedForTier,
+  usesBuffetPoolCosting,
 } from '../../engine/calculations';
 import {
   formatCompactVnd,
@@ -286,10 +287,10 @@ export const POSView: React.FC<POSViewProps> = ({
     [cart, discountAmount, activeChannel, menuMap, ingredientsMap]
   );
 
-  // Giá vốn kết hợp: món thường theo BOM + vé Buffet theo ngân sách tạm tính hạng vé
+  // Giá vốn kết hợp: món đã cài BOM tính bình thường, chỉ vé Buffet chưa có BOM mới tính theo ngân sách tạm tính hạng vé
   const financials = useMemo(() => {
     const buffetTicketCogs = cart
-      .filter((c) => c.isBuffetPackage)
+      .filter((c) => c.isBuffetPackage && usesBuffetPoolCosting(menuMap.get(c.menuItemId)))
       .reduce((s, c) => s + c.unitCogs * c.quantity, 0);
     if (buffetTicketCogs === 0) return rawFinancials;
     const estCogs = rawFinancials.totalCogs + buffetTicketCogs;
@@ -304,7 +305,7 @@ export const POSView: React.FC<POSViewProps> = ({
       netMarginPercent:
         rawFinancials.finalTotal > 0 ? (netContribution / rawFinancials.finalTotal) * 100 : 0,
     };
-  }, [rawFinancials, cart]);
+  }, [rawFinancials, cart, menuMap]);
 
   const totalCartItems = cart.reduce((s, l) => s + l.quantity, 0);
 
@@ -342,7 +343,7 @@ export const POSView: React.FC<POSViewProps> = ({
   };
 
   const getItemUnitCogs = (item: MenuItem): number => {
-    if (isBuffet && item.isBuffetPackage && item.buffetTierId) {
+    if (isBuffet && usesBuffetPoolCosting(item) && item.buffetTierId) {
       const tCfg = buffetTiers.find((t) => t.id === item.buffetTierId);
       if (tCfg) return Math.round(tCfg.targetCostPerAdult * (item.isChildTicket ? 0.5 : 1));
     }
@@ -463,6 +464,7 @@ export const POSView: React.FC<POSViewProps> = ({
     }
 
     const unitCogs = getItemUnitCogs(item);
+    const asBuffetPkg = usesBuffetPoolCosting(item);
     const idx = cart.findIndex(
       (c) => c.menuItemId === item.id && !c.sizeId && c.selectedToppings.length === 0 && !c.note
     );
@@ -482,10 +484,10 @@ export const POSView: React.FC<POSViewProps> = ({
           recipeMultiplier: 1,
           selectedToppings: [],
           unitCogs,
-          isBuffetPackage: item.isBuffetPackage,
+          isBuffetPackage: asBuffetPkg,
           isBuffetIncluded: item.isBuffetIncluded,
-          buffetTierId: item.buffetTierId,
-          isChildTicket: item.isChildTicket,
+          buffetTierId: asBuffetPkg ? item.buffetTierId : undefined,
+          isChildTicket: asBuffetPkg ? item.isChildTicket : undefined,
         },
       ];
     }
@@ -1358,7 +1360,9 @@ export const POSView: React.FC<POSViewProps> = ({
               selectedToppings: payload.selectedToppings,
               note: payload.note,
               unitCogs: payload.unitCogs,
-              isBuffetPackage: payload.item.isBuffetPackage,
+              isBuffetPackage: usesBuffetPoolCosting(payload.item),
+              buffetTierId: usesBuffetPoolCosting(payload.item) ? payload.item.buffetTierId : undefined,
+              isChildTicket: usesBuffetPoolCosting(payload.item) ? payload.item.isChildTicket : undefined,
             },
           ];
           commitCart(nextCart);

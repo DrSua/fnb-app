@@ -828,3 +828,12 @@ export function calcBuffetShiftProfit(input: BuffetShiftProfitInput): BuffetShif
     upgradeDeltas,
   };
 }
+
+/**
+ * Xác định món có tính giá vốn theo rổ/xuất bịch Buffet hay không.
+ * Nếu món đã được cài định lượng nguyên liệu chính (BOM), luôn ưu tiên tính giá vốn & lợi nhuận bình thường theo BOM.
+ */
+export function usesBuffetPoolCosting(item?: MenuItem | null): boolean {
+  if (!item) return false;
+  return Boolean(item.isBuffetPackage) && item.recipe.length === 0;
+}

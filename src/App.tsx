@@ -22,6 +22,7 @@ import {
   calcOrderFinancials,
   calcStocktakeVariance,
   isBuffetServiceActive,
+  usesBuffetPoolCosting,
 } from './engine/calculations';
 import { applyBuffetComboConfig, BuffetComboSavePayload } from './data/buffetPresets';
 import {
@@ -578,7 +579,7 @@ function PosApplication() {
     const fin = calcOrderFinancials(payload.items, payload.discountAmount, payload.channel, menuMap, ingMap);
 
     const buffetTicketCogs = payload.items
-      .filter((c) => c.isBuffetPackage)
+      .filter((c) => c.isBuffetPackage && usesBuffetPoolCosting(menuMap.get(c.menuItemId)))
       .reduce((s, c) => s + c.unitCogs * c.quantity, 0);
     const totalCogs = fin.totalCogs + buffetTicketCogs;
     const grossProfit = fin.finalTotal - totalCogs;
