@@ -22,6 +22,37 @@ interface DonutChartCardProps {
 
 const DEFAULT_VALUE_FMT = (v: number) => formatCompactVnd(v);
 
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function describeDonutArc(
+  cx: number,
+  cy: number,
+  rInner: number,
+  rOuter: number,
+  startDeg: number,
+  endDeg: number
+): string {
+  const outerStart = polarToCartesian(cx, cy, rOuter, startDeg);
+  const outerEnd = polarToCartesian(cx, cy, rOuter, endDeg);
+  const innerEnd = polarToCartesian(cx, cy, rInner, endDeg);
+  const innerStart = polarToCartesian(cx, cy, rInner, startDeg);
+  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+
+  return [
+    `M ${outerStart.x.toFixed(2)} ${outerStart.y.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${outerEnd.x.toFixed(2)} ${outerEnd.y.toFixed(2)}`,
+    `L ${innerEnd.x.toFixed(2)} ${innerEnd.y.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 ${largeArc} 0 ${innerStart.x.toFixed(2)} ${innerStart.y.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
 export const DonutChartCard: React.FC<DonutChartCardProps> = ({
   title,
   subtitle,
@@ -38,11 +69,11 @@ export const DonutChartCard: React.FC<DonutChartCardProps> = ({
   const activePct = activeSlice && total > 0 ? (activeSlice.value / total) * 100 : 0;
   const detailFmt = formatDetailValue ?? formatValue;
 
-  const radius = 56;
-  const stroke = 20;
-  const circumference = 2 * Math.PI * radius;
-
-  let cumulative = 0;
+  const cx = 76;
+  const cy = 76;
+  const rInner = 44;
+  const rOuterBase = 66;
+  let currentAngle = 0;
 
   return (
     <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4 flex flex-col justify-between h-full shadow-sm">
@@ -61,37 +92,59 @@ export const DonutChartCard: React.FC<DonutChartCardProps> = ({
       ) : (
         <div className="space-y-2.5 flex-1 flex flex-col justify-between">
           <div className="flex items-center gap-3.5">
-            {/* Vòng tròn Donut SVG tương tác */}
-            <div className="relative w-[138px] h-[138px] shrink-0">
-              <svg viewBox="0 0 152 152" className="w-full h-full -rotate-90">
+            {/* Vòng tròn Donut SVG tương tác chuẩn theo từng lát (không bị nút giữa che) */}
+            <div className="relative w-[138px] h-[138px] shrink-0 select-none">
+              <svg viewBox="0 0 152 152" className="w-full h-full">
                 <circle
-                  cx="76"
-                  cy="76"
-                  r={radius}
+                  cx={cx}
+                  cy={cy}
+                  r={(rInner + rOuterBase) / 2}
                   fill="none"
                   stroke="#F2EFE9"
-                  strokeWidth={stroke}
+                  strokeWidth={rOuterBase - rInner}
                 />
                 {cleanSlices.map((s) => {
                   const frac = s.value / total;
-                  const dash = frac * circumference;
-                  const offset = -cumulative * circumference;
-                  cumulative += frac;
+                  const sweep = frac * 360;
+                  const startDeg = currentAngle;
+                  const endDeg = currentAngle + sweep;
+                  currentAngle = endDeg;
                   const isActive = activeSlice?.id === s.id;
                   const isDimmed = activeSlice !== null && !isActive;
+                  const rOuter = isActive ? rOuterBase + 5 : rOuterBase;
+                  const pctLabel = `${Math.round(frac * 100)}%`;
+
+                  if (cleanSlices.length === 1 || sweep >= 359.9) {
+                    const midR = (rInner + rOuter) / 2;
+                    return (
+                      <circle
+                        key={s.id}
+                        cx={cx}
+                        cy={cy}
+                        r={midR}
+                        fill="none"
+                        stroke={s.color}
+                        strokeWidth={rOuter - rInner}
+                        pointerEvents="stroke"
+                        opacity={isDimmed ? 0.35 : 1}
+                        role="button"
+                        aria-label={`${s.label}: ${detailFmt(s.value)} (${pctLabel})`}
+                        className="cursor-pointer transition-all duration-200"
+                        onClick={() => setSelectedId((prev) => (prev === s.id ? null : s.id))}
+                      />
+                    );
+                  }
+
                   return (
-                    <circle
+                    <path
                       key={s.id}
-                      cx="76"
-                      cy="76"
-                      r={radius}
-                      fill="none"
-                      stroke={s.color}
-                      strokeWidth={isActive ? stroke + 5 : stroke}
-                      strokeDasharray={`${dash} ${circumference - dash}`}
-                      strokeDashoffset={offset}
-                      strokeLinecap="butt"
+                      d={describeDonutArc(cx, cy, rInner, rOuter, startDeg, endDeg)}
+                      fill={s.color}
+                      stroke="#FFFFFF"
+                      strokeWidth={1.5}
                       opacity={isDimmed ? 0.35 : 1}
+                      role="button"
+                      aria-label={`${s.label}: ${detailFmt(s.value)} (${pctLabel})`}
                       className="cursor-pointer transition-all duration-200"
                       onClick={() => setSelectedId((prev) => (prev === s.id ? null : s.id))}
                     />
@@ -101,17 +154,17 @@ export const DonutChartCard: React.FC<DonutChartCardProps> = ({
               <button
                 type="button"
                 onClick={() => activeSlice && setSelectedId(null)}
-                className={`absolute inset-0 flex flex-col items-center justify-center text-center px-3 rounded-full ${
-                  activeSlice ? 'cursor-pointer' : 'cursor-default'
+                className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[76px] h-[76px] rounded-full flex flex-col items-center justify-center text-center px-1 ${
+                  activeSlice ? 'cursor-pointer' : 'cursor-default pointer-events-none'
                 }`}
                 title={activeSlice ? 'Bấm để xem tổng' : undefined}
               >
                 {activeSlice ? (
                   <>
-                    <span className="text-[9.5px] font-bold text-[#665E55] leading-tight line-clamp-1 max-w-[82px]">
+                    <span className="text-[9.5px] font-bold text-[#665E55] leading-tight line-clamp-1 max-w-[68px]">
                       {activeSlice.label}
                     </span>
-                    <span className="font-black text-[14px] text-[#1E1B18] tabular-nums leading-tight mt-0.5">
+                    <span className="font-black text-[13.5px] text-[#1E1B18] tabular-nums leading-tight mt-0.5">
                       {formatValue(activeSlice.value)}
                     </span>
                     <span className="text-[10px] font-extrabold text-[#B5891B] tabular-nums leading-tight">
@@ -121,7 +174,7 @@ export const DonutChartCard: React.FC<DonutChartCardProps> = ({
                 ) : (
                   <>
                     <span className="text-[10px] font-semibold text-[#8C8276] leading-none">{centerLabel}</span>
-                    <span className="font-black text-[15px] text-[#1E1B18] tabular-nums leading-tight mt-0.5">
+                    <span className="font-black text-[14.5px] text-[#1E1B18] tabular-nums leading-tight mt-0.5">
                       {formatValue(total)}
                     </span>
                   </>

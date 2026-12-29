@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { BusinessModelId, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
 import { isBuffetServiceActive } from '../../engine/calculations';
-import { formatCompactVnd, formatPercent, formatVnd } from '../../utils/format';
+import { formatCompactVnd, formatVnd } from '../../utils/format';
 import { DonutChartCard, DonutSlice, HourlyLineChartCard, HourlyPoint } from './OverviewCharts';
 import { PlaybookView } from '../Playbook/PlaybookView';
 
@@ -451,14 +451,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
             </div>
             <div
-              className={`inline-flex items-center gap-1 text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-0.5 rounded-full w-fit max-w-full ${
+              className={`inline-flex items-center gap-1 text-[10.5px] sm:text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-1 rounded-xl w-fit max-w-full leading-snug ${
                 isUp ? 'text-[#0F5132]' : 'text-[#991B1B]'
               }`}
             >
               {isUp ? <TrendingUp className="w-3.5 h-3.5 shrink-0" /> : <TrendingDown className="w-3.5 h-3.5 shrink-0" />}
-              <span className="truncate">
+              <span>
                 {isUp ? '+' : ''}
-                {formatPercent(deltaPct, 1)} {range.compareLabel}
+                {Math.round(deltaPct)}% {range.compareLabel}
               </span>
             </div>
           </div>
@@ -488,12 +488,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {hideProfit ? '••••••' : formatCompactVnd(profit)}
               </div>
             </div>
-            <div className="inline-flex items-center text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-0.5 rounded-full w-fit max-w-full">
+            <div className="inline-flex items-center text-[10.5px] sm:text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-1 rounded-xl w-fit max-w-full leading-snug">
               {hideProfit ? (
                 <span className="text-[#14110E]/70">Tỷ suất: ••%</span>
               ) : (
                 <span className={profitMargin >= 0 ? 'text-[#0F5132]' : 'text-[#991B1B]'}>
-                  Lợi nhuận: {formatPercent(profitMargin, 1)}
+                  Lợi nhuận: {Math.round(profitMargin)}%
                 </span>
               )}
             </div>
