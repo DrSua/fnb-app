@@ -5,8 +5,10 @@ import {
   Calendar,
   Eye,
   EyeOff,
+  Link2,
   TrendingDown,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { BusinessModelId, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
 import { isBuffetServiceActive } from '../../engine/calculations';
@@ -21,9 +23,11 @@ interface OverviewViewProps {
   model: BusinessModelMeta;
   isMobileLayout?: boolean;
   onSwitchModel: (modelId: BusinessModelId) => void;
+  onOpenDeliveryPartners: () => void;
 }
 
 const HIDE_PROFIT_KEY = 'fnb_hide_overview_profit';
+const DISMISS_DELIVERY_GUIDE_KEY = 'fnb_dismiss_delivery_guide';
 const PALETTE = ['#D4AF37', '#14110E', '#1F7A5A', '#D95D39', '#2563EB', '#7B3458', '#C87F0E'];
 
 function startOfDay(d: Date): Date {
@@ -64,6 +68,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   model,
   isMobileLayout = false,
   onSwitchModel,
+  onOpenDeliveryPartners,
 }) => {
   const now = new Date();
   const [datePreset, setDatePreset] = useState<DatePreset>('today');
@@ -77,6 +82,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       return false;
     }
   });
+  const [guideDismissed, setGuideDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(DISMISS_DELIVERY_GUIDE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const dismissGuide = () => {
+    setGuideDismissed(true);
+    try {
+      localStorage.setItem(DISMISS_DELIVERY_GUIDE_KEY, '1');
+    } catch {
+      // Bỏ qua nếu bị chặn
+    }
+  };
   const [dailyMetric, setDailyMetric] = useState<'revenue' | 'orders' | 'tickets'>('revenue');
   const [activeSlide, setActiveSlide] = useState<number>(0);
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -346,6 +367,41 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     ];
   }, [currentOrders]);
 
+  // 0. Biểu đồ tròn đầu tiên: Kênh bán (Bán tại quán / ShopeeFood / GrabFood)
+  const channelSlices: DonutSlice[] = useMemo(() => {
+    const bucket = {
+      dine_in: { rev: 0, orders: 0 },
+      shopee: { rev: 0, orders: 0 },
+      grab: { rev: 0, orders: 0 },
+      other: { rev: 0, orders: 0 },
+    };
+    for (const o of currentOrders) {
+      const keyStr = `${o.channelId || ''} ${o.channelName || ''}`.toLowerCase();
+      if (keyStr.includes('shopee')) {
+        bucket.shopee.rev += o.finalTotal;
+        bucket.shopee.orders += 1;
+      } else if (keyStr.includes('grab')) {
+        bucket.grab.rev += o.finalTotal;
+        bucket.grab.orders += 1;
+      } else if (o.orderType === 'delivery') {
+        bucket.other.rev += o.finalTotal;
+        bucket.other.orders += 1;
+      } else {
+        bucket.dine_in.rev += o.finalTotal;
+        bucket.dine_in.orders += 1;
+      }
+    }
+    const base: DonutSlice[] = [
+      { id: 'dine_in', label: 'Bán tại quán', value: bucket.dine_in.rev, subLabel: `${bucket.dine_in.orders} đơn`, color: '#D4AF37' },
+      { id: 'shopee', label: 'ShopeeFood', value: bucket.shopee.rev, subLabel: `${bucket.shopee.orders} đơn`, color: '#EE4D2D' },
+      { id: 'grab', label: 'GrabFood', value: bucket.grab.rev, subLabel: `${bucket.grab.orders} đơn`, color: '#00B14F' },
+    ];
+    if (bucket.other.rev > 0) {
+      base.push({ id: 'other', label: 'App khác', value: bucket.other.rev, subLabel: `${bucket.other.orders} đơn`, color: '#2563EB' });
+    }
+    return base;
+  }, [currentOrders]);
+
   const showTicketsTab = isBuffetActive || buffetTickets > 0;
   const cardWidthClass = isMobileLayout
     ? 'w-[calc(100%-6px)] shrink-0 snap-center'
@@ -355,7 +411,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const el = carouselRef.current;
     if (!el || el.clientWidth <= 0) return;
     const idx = Math.round(el.scrollLeft / (el.clientWidth * 0.92));
-    setActiveSlide(Math.max(0, Math.min(5, idx)));
+    setActiveSlide(Math.max(0, Math.min(6, idx)));
   };
 
   const scrollToSlide = (idx: number) => {
@@ -501,11 +557,47 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       </div>
 
-      {/* 3. Dải 6 biểu đồ vuốt ngang */}
+      {/* Hướng dẫn nhanh liên kết ShopeeFood & GrabFood khi mới vào app */}
+      {!guideDismissed && (
+        <div className="rounded-2xl bg-white border border-[#D4AF37]/45 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-[#14110E] text-[#F3CF6B] flex items-center justify-center shrink-0">
+              <Link2 className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[12.5px] font-semibold text-[#1E1B18] leading-snug">
+                Liên kết ShopeeFood &amp; GrabFood
+              </div>
+              <div className="text-[11px] text-[#665E55] leading-snug">
+                Cài phí sàn, mở nhanh app đối tác &amp; đối soát tiền thực nhận (0đ).
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenDeliveryPartners}
+              className="px-2.5 py-1.5 rounded-xl bg-[#14110E] text-[#F3CF6B] text-[11px] font-medium whitespace-nowrap"
+            >
+              Hướng dẫn
+            </button>
+            <button
+              type="button"
+              onClick={dismissGuide}
+              className="p-1 rounded-lg text-[#8C8276] hover:bg-[#F7F5F0]"
+              aria-label="Ẩn gợi ý liên kết"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Dải 7 biểu đồ vuốt ngang */}
       <div className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <h2 className="text-[14px] font-black text-[#1E1B18]">Báo cáo trực quan</h2>
-          <span className="text-[11px] font-semibold text-[#8C8276]">Vuốt ngang để xem 6 biểu đồ →</span>
+          <span className="text-[11px] font-semibold text-[#8C8276]">Vuốt ngang để xem 7 biểu đồ →</span>
         </div>
 
         <div
@@ -513,7 +605,27 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           onScroll={handleScroll}
           className="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1"
         >
-          {/* Biểu đồ 1: Tròn theo ngày (Doanh thu / Số đơn / Số vé) */}
+          {/* Biểu đồ 1 (Đầu tiên): Tròn theo kênh bán — Tại quán / ShopeeFood / GrabFood */}
+          <div className={cardWidthClass}>
+            <DonutChartCard
+              title="Theo kênh bán"
+              subtitle="Tại quán • ShopeeFood • GrabFood"
+              slices={channelSlices}
+              centerLabel="Kênh bán"
+              formatDetailValue={formatVnd}
+              headerRight={
+                <button
+                  type="button"
+                  onClick={onOpenDeliveryPartners}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FCF5DE] border border-[#D4AF37]/45 text-[#7D4D06] text-[10.5px] font-medium hover:bg-[#F7E8B6]"
+                >
+                  <Link2 className="w-3 h-3" /> Liên kết
+                </button>
+              }
+            />
+          </div>
+
+          {/* Biểu đồ 2: Tròn theo ngày (Doanh thu / Số đơn / Số vé) */}
           <div className={cardWidthClass}>
             <DonutChartCard
               title="Theo ngày"
@@ -626,7 +738,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         {/* Chấm chỉ báo slide */}
         <div className="flex items-center justify-center gap-1.5 pt-1">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
             <button
               key={i}
               type="button"

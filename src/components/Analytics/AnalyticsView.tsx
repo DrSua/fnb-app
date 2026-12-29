@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Eye, Search, Sparkles, TrendingUp } from 'lucide-react';
+import { Download, Eye, Link2, Search, Sparkles, TrendingUp } from 'lucide-react';
 import { BuffetCostingMode, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
 import { calcMenuEngineering, isBuffetServiceActive, MenuQuadrant } from '../../engine/calculations';
 import {
@@ -27,6 +27,7 @@ interface AnalyticsViewProps {
   onChangeBuffetCostingMode: (mode: BuffetCostingMode) => void;
   onOpenTrayOut: () => void;
   onOpenBuffetConfig: () => void;
+  onOpenDeliveryPartners: () => void;
   onGoToStocktake: () => void;
 }
 
@@ -47,6 +48,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   onChangeBuffetCostingMode,
   onOpenTrayOut,
   onOpenBuffetConfig,
+  onOpenDeliveryPartners,
   onGoToStocktake,
 }) => {
   const [orderSearch, setOrderSearch] = useState('');
@@ -205,6 +207,86 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Đối soát ShopeeFood & GrabFood */}
+      {(() => {
+        const spOrders = completedOrders.filter((o) =>
+          `${o.channelId} ${o.channelName}`.toLowerCase().includes('shopee')
+        );
+        const grOrders = completedOrders.filter((o) =>
+          `${o.channelId} ${o.channelName}`.toLowerCase().includes('grab')
+        );
+        const rows = [
+          {
+            label: 'ShopeeFood',
+            color: '#EE4D2D',
+            count: spOrders.length,
+            rev: spOrders.reduce((s, o) => s + o.finalTotal, 0),
+            fee: spOrders.reduce((s, o) => s + o.commissionAmount, 0),
+            net: spOrders.reduce((s, o) => s + o.netContribution, 0),
+          },
+          {
+            label: 'GrabFood',
+            color: '#00B14F',
+            count: grOrders.length,
+            rev: grOrders.reduce((s, o) => s + o.finalTotal, 0),
+            fee: grOrders.reduce((s, o) => s + o.commissionAmount, 0),
+            net: grOrders.reduce((s, o) => s + o.netContribution, 0),
+          },
+        ];
+        return (
+          <div className="bg-white rounded-2xl border border-[#E5E0D7] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="font-semibold text-[14.5px] text-[#1E1B18]">
+                  Đối soát ShopeeFood &amp; GrabFood
+                </h3>
+                <p className="text-[11px] text-[#8C8276]">
+                  So khớp doanh thu niêm yết, phí sàn bị trừ và tiền thực nhận về ngân hàng
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenDeliveryPartners}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#14110E] text-[#F3CF6B] text-[11px] font-medium shrink-0"
+              >
+                <Link2 className="w-3.5 h-3.5" /> Cài phí sàn
+              </button>
+            </div>
+            <div className={`grid grid-cols-1 ${isMobileLayout ? 'gap-2.5' : 'sm:grid-cols-2 gap-3'}`}>
+              {rows.map((r) => (
+                <div key={r.label} className="rounded-xl border border-[#E5E0D7] bg-[#FAF8F5] p-3 space-y-1.5 text-[12px]">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E1B18]">
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: r.color }} />
+                      {r.label}
+                    </span>
+                    <span className="text-[11px] text-[#665E55] tabular-nums">{r.count} đơn</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#665E55]">Doanh thu sàn:</span>
+                    <span className="font-semibold tabular-nums">{formatVnd(r.rev)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#665E55]">Phí sàn bị trừ:</span>
+                    <span className="font-medium text-[#C93B3B] tabular-nums">−{formatVnd(r.fee)}</span>
+                  </div>
+                  <div className="flex justify-between pt-1 border-t border-[#E5E0D7]">
+                    <span className="text-[#1E1B18] font-medium">Thực nhận về ví:</span>
+                    <span className="font-semibold text-[#1F7A5A] tabular-nums">{formatVnd(Math.max(0, r.rev - r.fee))}</span>
+                  </div>
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-[#8C8276]">Lãi ròng sau giá vốn:</span>
+                    <span className={`font-semibold tabular-nums ${r.net >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'}`}>
+                      {formatVnd(r.net)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Thước đo sức khỏe Food Cost % */}
       <div className="bg-white rounded-2xl border border-[#E5E0D7] p-5">

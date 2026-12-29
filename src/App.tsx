@@ -7,6 +7,7 @@ import {
   BusinessModelId,
   CartItem,
   DeliveryChannel,
+  DeliveryPartnersSettings,
   Ingredient,
   MenuItem,
   Order,
@@ -47,6 +48,7 @@ import { Sidebar } from './components/Layout/Sidebar';
 import { OverviewView } from './components/Overview/OverviewView';
 import { ModelOnboardingModal } from './components/Layout/ModelOnboardingModal';
 import { SettingsModal } from './components/Layout/SettingsModal';
+import { DeliveryPartnersModal } from './components/Layout/DeliveryPartnersModal';
 import { POSView } from './components/POS/POSView';
 import { InventoryView } from './components/Inventory/InventoryView';
 import { MenuView } from './components/Menu/MenuView';
@@ -156,6 +158,7 @@ function PosApplication() {
   const [buffetConfigOpen, setBuffetConfigOpen] = useState<boolean>(false);
   const [modelModalOpen, setModelModalOpen] = useState<boolean>(!initialActiveModel);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [deliveryPartnersOpen, setDeliveryPartnersOpen] = useState<boolean>(false);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [globalToast, setGlobalToast] = useState<string | null>(null);
   const {
@@ -208,6 +211,10 @@ function PosApplication() {
     }
     if (receiptOrder) {
       setReceiptOrder(null);
+      return true;
+    }
+    if (deliveryPartnersOpen) {
+      setDeliveryPartnersOpen(false);
       return true;
     }
     if (settingsOpen) {
@@ -572,6 +579,7 @@ function PosApplication() {
     paymentMethod: PaymentMethod;
     cashReceived?: number;
     changeAmount?: number;
+    externalOrderCode?: string;
     note?: string;
   }): Order => {
     const ingMap = new Map(state.ingredients.map((i) => [i.id, i]));
@@ -615,6 +623,7 @@ function PosApplication() {
       paymentMethod: payload.paymentMethod,
       cashReceived: payload.cashReceived,
       changeAmount: payload.changeAmount,
+      externalOrderCode: payload.externalOrderCode,
       note: payload.note,
       status: 'completed',
       deductions: fin.deductions,
@@ -974,6 +983,54 @@ function PosApplication() {
     updateState((prev) => ({ ...prev, settings }));
   };
 
+  const handleSaveDeliveryPartners = (partners: DeliveryPartnersSettings) => {
+    const spTotal = Math.min(
+      90,
+      Math.max(0, partners.shopeefood.commissionPercent + (partners.shopeefood.merchantVoucherPercent || 0))
+    );
+    const grTotal = Math.min(
+      90,
+      Math.max(0, partners.grabfood.commissionPercent + (partners.grabfood.merchantVoucherPercent || 0))
+    );
+    updateState((prev) => {
+      const nextChannels = [...prev.channels];
+      const spIdx = nextChannels.findIndex(
+        (c) => c.id === 'shopee' || c.name.toLowerCase().includes('shopee')
+      );
+      if (spIdx >= 0) {
+        nextChannels[spIdx] = { ...nextChannels[spIdx], commissionPercent: spTotal };
+      } else if (partners.shopeefood.enabled) {
+        nextChannels.push({
+          id: 'shopee',
+          name: 'ShopeeFood',
+          orderType: 'delivery',
+          commissionPercent: spTotal,
+          color: '#EE4D2D',
+        });
+      }
+      const grIdx = nextChannels.findIndex(
+        (c) => c.id === 'grab' || c.name.toLowerCase().includes('grab')
+      );
+      if (grIdx >= 0) {
+        nextChannels[grIdx] = { ...nextChannels[grIdx], commissionPercent: grTotal };
+      } else if (partners.grabfood.enabled) {
+        nextChannels.push({
+          id: 'grab',
+          name: 'GrabFood',
+          orderType: 'delivery',
+          commissionPercent: grTotal,
+          color: '#00B14F',
+        });
+      }
+      return {
+        ...prev,
+        settings: { ...prev.settings, deliveryPartners: partners },
+        channels: nextChannels,
+      };
+    });
+    showGlobalToast('Đã lưu liên kết ShopeeFood & GrabFood!');
+  };
+
   const handleExportJson = () => {
     const json = repository.exportBackupJson(state);
     triggerDownload(`fnb-app-backup-${state.modelId}.json`, json, 'application/json');
@@ -1204,6 +1261,7 @@ function PosApplication() {
             model={model}
             isMobileLayout={isMobileLayout}
             onSwitchModel={(mId) => handleSelectModel(mId, false)}
+            onOpenDeliveryPartners={() => setDeliveryPartnersOpen(true)}
           />
         )}
         {activeTab === 'pos' && (
@@ -1218,6 +1276,7 @@ function PosApplication() {
             onRejectQrRequest={handleRejectQrRequest}
             onOpenTrayOut={() => setTrayOutOpen(true)}
             onOpenBuffetConfig={() => setBuffetConfigOpen(true)}
+            onOpenDeliveryPartners={() => setDeliveryPartnersOpen(true)}
             onShowReceipt={setReceiptOrder}
             onRegisterBackHandler={(fn) => {
               posBackHandlerRef.current = fn;
@@ -1259,6 +1318,7 @@ function PosApplication() {
             onChangeBuffetCostingMode={handleChangeBuffetCostingMode}
             onOpenTrayOut={() => setTrayOutOpen(true)}
             onOpenBuffetConfig={() => setBuffetConfigOpen(true)}
+            onOpenDeliveryPartners={() => setDeliveryPartnersOpen(true)}
             onGoToStocktake={handleGoToStocktake}
           />
         )}
@@ -1435,11 +1495,20 @@ function PosApplication() {
         settings={state.settings}
         model={model}
         onOpenModelSwitcher={() => setModelModalOpen(true)}
+        onOpenDeliveryPartners={() => setDeliveryPartnersOpen(true)}
         onSave={handleSaveSettings}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onResetDemo={handleResetDemo}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <DeliveryPartnersModal
+        open={deliveryPartnersOpen}
+        settings={state.settings}
+        channels={state.channels}
+        onSave={handleSaveDeliveryPartners}
+        onClose={() => setDeliveryPartnersOpen(false)}
       />
 
       <ReceiptPrintModal

@@ -17,6 +17,7 @@ interface CheckoutModalProps {
     paymentMethod: PaymentMethod;
     cashReceived?: number;
     changeAmount?: number;
+    externalOrderCode?: string;
     note?: string;
   }) => void;
   onClose: () => void;
@@ -36,13 +37,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 }) => {
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [cashInput, setCashInput] = useState<number>(financials.finalTotal);
+  const [externalOrderCode, setExternalOrderCode] = useState('');
   const [note, setNote] = useState('');
   const [qrFailed, setQrFailed] = useState(false);
 
   React.useEffect(() => {
     if (open) {
-      setMethod(channel.orderType === 'delivery' ? 'vietqr' : 'cash');
+      setMethod(channel.orderType === 'delivery' ? 'card_ewallet' : 'cash');
       setCashInput(financials.finalTotal);
+      setExternalOrderCode('');
       setNote('');
       setQrFailed(false);
     }
@@ -89,6 +92,31 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               {formatVnd(financials.finalTotal)}
             </div>
           </div>
+
+          {/* Mã đơn sàn & Tiền thực nhận khi bán qua ShopeeFood / GrabFood */}
+          {channel.orderType === 'delivery' && (
+            <div className="rounded-2xl border border-[#D4AF37]/45 bg-[#FCF5DE]/70 p-3 space-y-2">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="text-[#665E55]">Phí sàn {channel.name} ({financials.commissionPercent}%)</span>
+                <span className="font-semibold text-[#C93B3B] tabular-nums">
+                  −{formatVnd(financials.commissionAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[13px] pt-1 border-t border-[#D4AF37]/30">
+                <span className="font-semibold text-[#1E1B18]">Thực nhận về ví ngân hàng</span>
+                <span className="font-semibold text-[#1F7A5A] tabular-nums">
+                  {formatVnd(Math.max(0, financials.finalTotal - financials.commissionAmount))}
+                </span>
+              </div>
+              <input
+                type="text"
+                value={externalOrderCode}
+                onChange={(e) => setExternalOrderCode(e.target.value)}
+                placeholder={`Mã đơn ${channel.name} (VD: GF-4821, SPF-9012)...`}
+                className="w-full px-3 py-2 rounded-xl border border-[#E5E0D7] bg-white text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/40"
+              />
+            </div>
+          )}
 
           {/* Chọn phương thức thanh toán */}
           <div className="grid grid-cols-3 gap-2">
@@ -207,6 +235,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 paymentMethod: method,
                 cashReceived: method === 'cash' ? cashInput : undefined,
                 changeAmount: method === 'cash' ? changeAmount : undefined,
+                externalOrderCode: externalOrderCode.trim() || undefined,
                 note: note.trim() || undefined,
               })
             }

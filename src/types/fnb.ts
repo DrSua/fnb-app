@@ -72,6 +72,19 @@ export interface DeliveryChannel {
   color: string;
 }
 
+export interface DeliveryPartnerConfig {
+  enabled: boolean;
+  storeUrl?: string;
+  merchantCode?: string;
+  commissionPercent: number;
+  merchantVoucherPercent?: number;
+}
+
+export interface DeliveryPartnersSettings {
+  shopeefood: DeliveryPartnerConfig;
+  grabfood: DeliveryPartnerConfig;
+}
+
 export interface Ingredient {
   id: string;
   sku: string;
@@ -217,6 +230,7 @@ export interface Order {
   paymentMethod: PaymentMethod;
   cashReceived?: number;
   changeAmount?: number;
+  externalOrderCode?: string; // Mã đơn sàn ShopeeFood / GrabFood để đối soát
   note?: string;
   status: 'completed' | 'voided';
   deductions: IngredientDeduction[];
@@ -329,6 +343,7 @@ export interface StoreSettings {
   staffList?: string[];
   activeBranchId?: string;
   activeStaffName?: string;
+  deliveryPartners?: DeliveryPartnersSettings;
 }
 
 export interface StoreState {

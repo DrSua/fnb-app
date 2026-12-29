@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, ImagePlus, RefreshCw, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
+import { Download, ImagePlus, Link2, RefreshCw, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
 import { BusinessModelMeta, StoreSettings } from '../../types/fnb';
 import { VIETNAM_BANKS } from '../../utils/vietqr';
 import { MoneyInput } from '../common/MoneyInput';
@@ -9,6 +9,7 @@ interface SettingsModalProps {
   settings: StoreSettings;
   model: BusinessModelMeta;
   onOpenModelSwitcher: () => void;
+  onOpenDeliveryPartners: () => void;
   onSave: (settings: StoreSettings) => void;
   onExportJson: () => void;
   onImportJson: (jsonText: string) => void;
@@ -68,6 +69,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   model,
   onOpenModelSwitcher,
+  onOpenDeliveryPartners,
   onSave,
   onExportJson,
   onImportJson,
@@ -208,6 +210,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Đổi mô hình
+            </button>
+          </div>
+
+          {/* Liên kết ShopeeFood & GrabFood */}
+          <div className="rounded-2xl border border-[#E5E0D7] bg-[#FAF8F5] p-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-[#14110E] text-[#F3CF6B] flex items-center justify-center shrink-0">
+                <Link2 className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-[#1E1B18]">
+                  Liên kết ShopeeFood &amp; GrabFood
+                </div>
+                <div className="text-[11px] text-[#665E55] truncate tabular-nums">
+                  ShopeeFood -{settings.deliveryPartners?.shopeefood.commissionPercent ?? 22}% • GrabFood -{settings.deliveryPartners?.grabfood.commissionPercent ?? 25}%
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenDeliveryPartners();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#14110E] hover:bg-[#2A2319] text-[#F3CF6B] text-[12px] font-medium shrink-0 transition-colors"
+            >
+              <Link2 className="w-3.5 h-3.5" />
+              Thiết lập
             </button>
           </div>
 
