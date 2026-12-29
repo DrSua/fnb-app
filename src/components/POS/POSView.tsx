@@ -55,6 +55,7 @@ import {
 } from '../../utils/format';
 import { ItemCustomizeModal } from './ItemCustomizeModal';
 import { MoneyInput } from '../common/MoneyInput';
+import { MenuItemThumb } from '../common/MenuItemThumb';
 import { CheckoutModal } from './CheckoutModal';
 import { TableQrManagerModal } from './TableQrManagerModal';
 import { QrRequestsModal } from './QrRequestsModal';
@@ -910,9 +911,7 @@ export const POSView: React.FC<POSViewProps> = ({
                 return (
                   <div key={item.id} className="px-3 py-2 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-9 h-9 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-lg shrink-0">
-                        {item.imageEmoji}
-                      </span>
+                      <MenuItemThumb item={item} className="w-9 h-9 rounded-xl bg-[#F7F5F0] text-lg" />
                       <div className="min-w-0">
                         <div className="font-bold text-[13px] text-[#1E1B18] truncate">{item.name}</div>
                         <div className="text-[11px] font-extrabold text-[#D95D39] tabular-nums">
@@ -1014,9 +1013,7 @@ export const POSView: React.FC<POSViewProps> = ({
               return (
                 <div key={item.id} className="px-3 py-2.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-9 h-9 rounded-xl bg-[#FCF5DE] border border-[#D4AF37]/30 flex items-center justify-center text-lg shrink-0">
-                      {item.imageEmoji}
-                    </span>
+                    <MenuItemThumb item={item} className="w-9 h-9 rounded-xl bg-[#FCF5DE] border border-[#D4AF37]/30 text-lg" />
                     <div className="min-w-0">
                       <div className="font-extrabold text-[13px] text-[#1E1B18] leading-snug truncate">
                         {item.name}
@@ -1219,9 +1216,7 @@ export const POSView: React.FC<POSViewProps> = ({
                           : 'bg-white border-[#E5E0D7] hover:border-[#D4AF37]/60'
                       }`}
                     >
-                      <span className="w-10 h-10 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-xl shrink-0">
-                        {item.imageEmoji}
-                      </span>
+                      <MenuItemThumb item={item} className="w-10 h-10 rounded-xl bg-[#F7F5F0] text-xl" />
 
                       <div className="flex-1 min-w-0">
                         <div className="font-extrabold text-[13px] text-[#1E1B18] leading-snug line-clamp-2">

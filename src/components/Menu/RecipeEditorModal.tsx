@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Calculator, Plus, Save, Trash2, X } from 'lucide-react';
 import { BusinessModelMeta, Ingredient, MenuItem, RecipeLine } from '../../types/fnb';
 import {
@@ -9,6 +9,37 @@ import {
 } from '../../engine/calculations';
 import { formatNumber, formatPercent, formatVnd, generateId } from '../../utils/format';
 import { MoneyInput } from '../common/MoneyInput';
+
+function resizeDishImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không đọc được file ảnh.'));
+    reader.onload = () => {
+      const src = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => reject(new Error('File ảnh không hợp lệ.'));
+      img.onload = () => {
+        const size = 200;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Trình duyệt không hỗ trợ xử lý ảnh.'));
+          return;
+        }
+        // Cắt giữa vuông (center-crop) để ảnh món luôn cân đối đẹp mắt
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 interface RecipeEditorModalProps {
   open: boolean;
@@ -31,6 +62,8 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
   onSave,
   onClose,
 }) => {
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
   const [form, setForm] = useState<MenuItem>({
     id: '',
     name: '',
@@ -43,6 +76,19 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
     recipe: [],
     takeawayPackaging: [],
   });
+
+  const handleDishImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeDishImageFile(file);
+      setForm((prev) => ({ ...prev, imageUrl: dataUrl }));
+      setImageError(null);
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : 'Không tải được ảnh món.');
+    }
+  };
 
   React.useEffect(() => {
     if (open) {
@@ -196,21 +242,54 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
               />
             </div>
             <div className="sm:col-span-3">
-              <label className="block text-[12px] font-semibold text-[#665E55] mb-1">Biểu tượng</label>
-              <div className="flex flex-wrap gap-1">
-                {DEFAULT_EMOJIS.slice(0, 6).map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    onClick={() => setForm({ ...form, imageEmoji: em })}
-                    className={`w-8 h-8 rounded-lg border text-base ${
-                      form.imageEmoji === em ? 'border-[#D95D39] bg-[#FDEEE9]' : 'border-[#E5E0D7] bg-white'
-                    }`}
-                  >
-                    {em}
-                  </button>
-                ))}
+              <label className="block text-[12px] font-semibold text-[#665E55] mb-1">Biểu tượng / Hình ảnh</label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {DEFAULT_EMOJIS.slice(0, 6).map((em) => {
+                  const selected = !form.imageUrl && form.imageEmoji === em;
+                  return (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setForm({ ...form, imageEmoji: em, imageUrl: undefined })}
+                      className={`w-8 h-8 rounded-lg border text-base transition-colors ${
+                        selected ? 'border-[#D95D39] bg-[#FDEEE9]' : 'border-[#E5E0D7] bg-white'
+                      }`}
+                    >
+                      {em}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => imageInputRef.current?.click()}
+                  title="Thêm hình ảnh món"
+                  aria-label="Thêm hình ảnh món"
+                  className="w-8 h-8 rounded-lg border border-dashed border-[#D4AF37] bg-[#FAF6EA] hover:bg-[#FCF5DE] text-[#9E7318] flex items-center justify-center transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleDishImageChange}
+                  className="hidden"
+                />
+                {form.imageUrl && (
+                  <div className="relative w-9 h-9 rounded-lg overflow-hidden ring-2 ring-[#D95D39] shrink-0">
+                    <img src={form.imageUrl} alt={form.name || 'Ảnh món'} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, imageUrl: undefined }))}
+                      aria-label="Xóa ảnh món"
+                      className="absolute top-0 right-0 w-4 h-4 bg-[#14110E]/80 text-white flex items-center justify-center rounded-bl-md"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </div>
+                )}
               </div>
+              {imageError && <div className="text-[11px] text-[#C93B3B] mt-1">{imageError}</div>}
             </div>
           </div>
 

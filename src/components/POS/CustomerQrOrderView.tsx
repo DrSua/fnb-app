@@ -12,6 +12,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { MenuItemThumb } from '../common/MenuItemThumb';
 import {
   BuffetTierId,
   BusinessModelId,
@@ -377,9 +378,7 @@ export const CustomerQrOrderView: React.FC<CustomerQrOrderViewProps> = ({
                   isLocked ? 'border-[#E5E0D7] opacity-90 bg-[#FAF8F5]' : 'border-[#E5E0D7]'
                 }`}
               >
-                <div className="w-12 h-12 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-2xl shrink-0">
-                  {item.imageEmoji}
-                </div>
+                <MenuItemThumb item={item} className="w-12 h-12 rounded-xl bg-[#F7F5F0] text-2xl" />
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-[13.5px] text-[#1E1B18] leading-snug">{item.name}</div>
                   <div className="text-[11px] text-[#8C8276] line-clamp-1">{item.description}</div>

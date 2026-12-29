@@ -118,6 +118,7 @@ export interface MenuItem {
   category: string;
   price: number;
   imageEmoji: string;
+  imageUrl?: string; // Ảnh món ăn/đồ uống tùy chỉnh (Data URL đã nén)
   description: string;
   active: boolean;
   isBuffetPackage?: boolean; // Đánh dấu là vé Buffet / suất ăn chính

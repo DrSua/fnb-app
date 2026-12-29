@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import { Ingredient, MenuItem, OrderType, SizeOption, ToppingOption } from '../../types/fnb';
 import { calcItemCostBreakdown } from '../../engine/calculations';
 import { formatPercent, formatVnd } from '../../utils/format';
+import { MenuItemThumb } from '../common/MenuItemThumb';
 
 interface ItemCustomizeModalProps {
   item: MenuItem | null;
@@ -91,9 +92,7 @@ export const ItemCustomizeModal: React.FC<ItemCustomizeModalProps> = ({
         {/* Header */}
         <div className="px-4 py-3 sm:px-5 sm:py-4 bg-[#F7F5F0] border-b border-[#E5E0D7] flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-white border border-[#E5E0D7] flex items-center justify-center text-2xl shrink-0">
-              {item.imageEmoji}
-            </div>
+            <MenuItemThumb item={item} className="w-12 h-12 rounded-xl bg-white border border-[#E5E0D7] text-2xl" />
             <div className="min-w-0">
               <h3 className="font-bold text-[16px] text-[#1E1B18] leading-snug">{item.name}</h3>
               <p className="text-[12px] text-[#665E55] mt-0.5">{item.description}</p>

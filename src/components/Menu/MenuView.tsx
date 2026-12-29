@@ -10,6 +10,7 @@ import {
 } from '../../engine/calculations';
 import { formatCompactVnd, formatPercent, formatVnd, normalizeVietnamese } from '../../utils/format';
 import { RecipeEditorModal } from './RecipeEditorModal';
+import { MenuItemThumb } from '../common/MenuItemThumb';
 
 interface MenuViewProps {
   state: StoreState;
@@ -149,9 +150,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
               <div key={item.id} className="bg-white rounded-2xl border border-[#E5E0D7] p-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="w-10 h-10 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-xl shrink-0">
-                      {item.imageEmoji}
-                    </span>
+                    <MenuItemThumb item={item} className="w-10 h-10 rounded-xl bg-[#F7F5F0] text-xl" />
                     <div className="min-w-0">
                       <div className="font-bold text-[13.5px] text-[#1E1B18] leading-snug">{item.name}</div>
                       <div className="text-[11px] text-[#8C8276]">
@@ -259,9 +258,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     <tr key={item.id} className="hover:bg-[#FAF8F5] transition-colors">
                       <td className="py-3 px-3.5">
                         <div className="flex items-center gap-2.5">
-                          <span className="w-9 h-9 rounded-xl bg-[#F7F5F0] flex items-center justify-center text-lg shrink-0">
-                            {item.imageEmoji}
-                          </span>
+                          <MenuItemThumb item={item} className="w-9 h-9 rounded-xl bg-[#F7F5F0] text-lg" />
                           <div className="min-w-0">
                             <div className="font-bold text-[#1E1B18] leading-snug">{item.name}</div>
                             <div className="text-[11px] text-[#8C8276]">
