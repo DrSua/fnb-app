@@ -427,71 +427,76 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       )}
 
-      {/* 2. Hai ô KPI lớn: Trái (Doanh số bán) | Phải (Lợi nhuận có nút mắt ẩn/hiện) */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-3xl bg-[#14110E] text-white border border-[#D4AF37]/40 p-4 flex flex-col justify-between min-h-[144px] shadow-md">
-          <div className="text-[11px] font-bold text-[#C8C0B4] tabular-nums leading-snug">
-            <span>{orderCount} đơn hàng</span>
-            {showTicketsTab && (
-              <>
-                <span className="mx-1 text-[#D4AF37]">|</span>
-                <span className="text-[#F3CF6B]">{buffetTickets} vé buffet</span>
-              </>
-            )}
-          </div>
-          <div className="my-1.5">
-            <div className="text-[11px] uppercase tracking-wider text-[#B8AFA2] font-semibold">
-              Doanh số bán
+      {/* 2. Khối Gold hợp nhất: Trái (Doanh số bán) | Phải (Lợi nhuận có nút mắt ẩn/hiện) */}
+      <div className="rounded-3xl bg-gradient-to-br from-[#F9E498] via-[#E5BE52] to-[#C69320] text-[#14110E] border border-[#F3D97C] p-4 sm:p-5 shadow-md shadow-[#B8861A]/25 relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-12 -left-10 w-44 h-44 rounded-full bg-white/30 blur-2xl" />
+        <div className="relative grid grid-cols-2 divide-x divide-[#14110E]/15">
+          {/* Cột trái: Doanh số bán */}
+          <div className="pr-3 sm:pr-4 flex flex-col justify-between min-h-[126px]">
+            <div className="text-[11.5px] font-medium text-[#14110E]/80 tabular-nums leading-snug">
+              <span>{orderCount} đơn hàng</span>
+              {showTicketsTab && (
+                <>
+                  <span className="mx-1 text-[#14110E]/45">|</span>
+                  <span className="text-[#14110E] font-semibold">{buffetTickets} vé buffet</span>
+                </>
+              )}
             </div>
-            <div className="text-[28px] sm:text-[34px] font-black text-[#F3CF6B] tabular-nums leading-none mt-1">
-              {formatCompactVnd(revenue)}
+            <div className="my-1.5">
+              <div className="text-[11px] uppercase tracking-wider text-[#14110E]/70 font-medium">
+                Doanh số bán
+              </div>
+              <div className="text-[30px] sm:text-[36px] font-semibold text-[#14110E] tabular-nums leading-none mt-1 tracking-tight">
+                {formatCompactVnd(revenue)}
+              </div>
             </div>
-          </div>
-          <div
-            className={`inline-flex items-center gap-1 text-[11px] font-bold tabular-nums ${
-              isUp ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
-            }`}
-          >
-            {isUp ? <TrendingUp className="w-3.5 h-3.5 shrink-0" /> : <TrendingDown className="w-3.5 h-3.5 shrink-0" />}
-            <span className="truncate">
-              {isUp ? '+' : ''}
-              {formatPercent(deltaPct, 1)} {range.compareLabel}
-            </span>
-          </div>
-        </div>
-
-        <div className="rounded-3xl bg-white border border-[#E5E0D7] p-4 flex flex-col justify-between min-h-[144px] shadow-sm">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11.5px] font-extrabold text-[#665E55] uppercase tracking-wider">
-              Lợi nhuận
-            </span>
-            <button
-              type="button"
-              onClick={toggleHideProfit}
-              className="p-1.5 rounded-xl bg-[#F7F5F0] hover:bg-[#EFECE6] text-[#1E1B18] transition-colors"
-              title={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
-              aria-label={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
-            >
-              {hideProfit ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-          <div className="my-1.5">
             <div
-              className={`text-[28px] sm:text-[34px] font-black tabular-nums leading-none ${
-                hideProfit ? 'text-[#B8AFA2]' : profit >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'
+              className={`inline-flex items-center gap-1 text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-0.5 rounded-full w-fit max-w-full ${
+                isUp ? 'text-[#0F5132]' : 'text-[#991B1B]'
               }`}
             >
-              {hideProfit ? '••••••' : formatCompactVnd(profit)}
+              {isUp ? <TrendingUp className="w-3.5 h-3.5 shrink-0" /> : <TrendingDown className="w-3.5 h-3.5 shrink-0" />}
+              <span className="truncate">
+                {isUp ? '+' : ''}
+                {formatPercent(deltaPct, 1)} {range.compareLabel}
+              </span>
             </div>
           </div>
-          <div className="text-[11.5px] font-bold text-[#665E55] tabular-nums">
-            {hideProfit ? (
-              <span>Tỷ suất: ••%</span>
-            ) : (
-              <span className={profitMargin >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'}>
-                Lợi nhuận: {formatPercent(profitMargin, 1)}
+
+          {/* Cột phải: Lợi nhuận */}
+          <div className="pl-3 sm:pl-4 flex flex-col justify-between min-h-[126px]">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] font-medium text-[#14110E]/75 uppercase tracking-wider">
+                Lợi nhuận
               </span>
-            )}
+              <button
+                type="button"
+                onClick={toggleHideProfit}
+                className="p-1.5 rounded-xl bg-[#14110E]/10 hover:bg-[#14110E]/18 text-[#14110E] transition-colors"
+                title={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
+                aria-label={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
+              >
+                {hideProfit ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <div className="my-1.5">
+              <div
+                className={`text-[30px] sm:text-[36px] font-semibold tabular-nums leading-none tracking-tight ${
+                  hideProfit ? 'text-[#14110E]/45' : profit >= 0 ? 'text-[#14110E]' : 'text-[#991B1B]'
+                }`}
+              >
+                {hideProfit ? '••••••' : formatCompactVnd(profit)}
+              </div>
+            </div>
+            <div className="inline-flex items-center text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-0.5 rounded-full w-fit max-w-full">
+              {hideProfit ? (
+                <span className="text-[#14110E]/70">Tỷ suất: ••%</span>
+              ) : (
+                <span className={profitMargin >= 0 ? 'text-[#0F5132]' : 'text-[#991B1B]'}>
+                  Lợi nhuận: {formatPercent(profitMargin, 1)}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>

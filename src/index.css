@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
-/* Font Google Sans toàn app với thang độ đậm rõ ràng (nội dung -> tiêu đề -> mục lớn) */
+/* Font Google Sans Việt hoá toàn app: chữ to tròn, nét mảnh, cạnh sắc nét */
 @theme {
-  --font-sans: 'Google Sans Flex', 'Google Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'Google Sans Flex', 'Google Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 750;
-  --font-weight-extrabold: 850;
-  --font-weight-black: 900;
+  --font-sans: 'Google Sans', 'Google Sans Flex', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Google Sans', 'Google Sans Flex', ui-sans-serif, system-ui, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 }
 
 /* Bảng màu ấm áp, hiện đại dành cho vận hành F&B */
@@ -43,31 +45,28 @@
   body {
     background-color: var(--bg-canvas);
     color: var(--ink);
+    font-weight: 400;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "kern" 1, "liga" 1;
     overscroll-behavior-y: contain;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  h1 {
-    font-weight: 900;
-    letter-spacing: -0.025em;
-  }
-
+  h1,
   h2 {
-    font-weight: 850;
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: -0.015em;
   }
 
   h3,
-  h4 {
-    font-weight: 750;
-    letter-spacing: -0.01em;
-  }
-
+  h4,
   th,
   strong,
   b {
-    font-weight: 750;
+    font-weight: 500;
+    letter-spacing: -0.005em;
   }
 
   button {
