@@ -122,19 +122,19 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto max-h-[92vh] flex flex-col">
-        <div className="px-6 py-4 bg-[#1E1B18] text-white flex items-center justify-between shrink-0">
-          <div>
-            <h3 className="font-bold text-lg">{initial ? `Sửa công thức (BOM): ${initial.name}` : 'Thêm món mới & Lập công thức BOM'}</h3>
-            <p className="text-[12px] text-[#C8C0B4]">Tự động tính lượng nguyên liệu thô bị trừ sau hao hụt sơ chế (Yield %)</p>
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-1.5 sm:p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto max-h-[94vh] flex flex-col">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-[#1E1B18] text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
+            <h3 className="font-bold text-[16px] sm:text-lg leading-snug">{initial ? `Sửa công thức (BOM): ${initial.name}` : 'Thêm món mới & Lập công thức BOM'}</h3>
+            <p className="text-[11.5px] text-[#C8C0B4] mt-0.5">Tự động tính lượng nguyên liệu thô bị trừ sau hao hụt sơ chế (Yield %)</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10">
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="p-3 sm:p-6 space-y-3.5 sm:space-y-5 overflow-y-auto flex-1">
           {/* Thông tin cơ bản */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
             <div className="sm:col-span-6">
@@ -207,16 +207,16 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
           </div>
 
           {/* Công thức chính (BOM) */}
-          <div className="rounded-2xl border border-[#E5E0D7] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
+          <div className="rounded-2xl border border-[#E5E0D7] p-3 sm:p-4 space-y-3">
+            <div className="flex items-start sm:items-center justify-between gap-2">
+              <div className="min-w-0">
                 <h4 className="font-bold text-[14px] text-[#1E1B18]">Định lượng nguyên liệu chính (BOM)</h4>
                 <p className="text-[11.5px] text-[#665E55]">Nhập lượng thành phẩm phục vụ khách — máy tự chia Yield % ra lượng thô trừ kho.</p>
               </div>
               <button
                 type="button"
                 onClick={() => addLine('recipe')}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EFECE6] hover:bg-[#e3ddd2] text-[12px] font-bold"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EFECE6] hover:bg-[#e3ddd2] text-[12px] font-bold shrink-0 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" /> Thêm dòng
               </button>
@@ -225,18 +225,22 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
             {form.recipe.length === 0 ? (
               <div className="text-[12px] text-[#8C8276] italic py-2">Chưa có nguyên liệu nào.</div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {form.recipe.map((line, idx) => {
                   const ing = ingMap.get(line.ingredientId);
                   const rawQty = ing ? calcRawQtyRequired(line.qty, ing.yieldPercent) : 0;
                   const lineCost = ing ? rawQty * ing.unitCost : 0;
                   return (
-                    <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-[#F7F5F0] p-2 rounded-xl">
-                      <div className="col-span-5">
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7]/80 p-2.5 space-y-2"
+                    >
+                      {/* Dòng 1: Chọn nguyên liệu rộng tối đa + nút xóa riêng */}
+                      <div className="flex items-center gap-2">
                         <select
                           value={line.ingredientId}
                           onChange={(e) => updateLine('recipe', idx, { ingredientId: e.target.value })}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-white text-[12.5px]"
+                          className="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-[#E5E0D7] bg-white text-[13px]"
                         >
                           {ingredients.map((i) => (
                             <option key={i.id} value={i.id}>
@@ -244,31 +248,35 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
                             </option>
                           ))}
                         </select>
-                      </div>
-                      <div className="col-span-2">
-                        <input
-                          type="number"
-                          min={0}
-                          step="any"
-                          value={line.qty}
-                          onChange={(e) => updateLine('recipe', idx, { qty: Math.max(0, Number(e.target.value) || 0) })}
-                          className="w-full px-2 py-1.5 rounded-lg border border-[#E5E0D7] bg-white text-right text-[12.5px] font-bold tabular-nums"
-                        />
-                      </div>
-                      <div className="col-span-2 text-[11px] text-[#665E55] tabular-nums leading-tight">
-                        {ing ? `Trừ thô: ${formatNumber(rawQty, 1)} ${ing.usageUnit}` : '—'}
-                      </div>
-                      <div className="col-span-2 text-right font-bold text-[12.5px] text-[#1E1B18] tabular-nums">
-                        {formatVnd(lineCost)}
-                      </div>
-                      <div className="col-span-1 text-right">
                         <button
                           type="button"
                           onClick={() => removeLine('recipe', idx)}
-                          className="p-1 rounded-lg hover:bg-[#FDEAEA] text-[#C93B3B]"
+                          className="w-8 h-8 rounded-lg hover:bg-[#FDEAEA] text-[#C93B3B] flex items-center justify-center shrink-0"
+                          aria-label="Xóa dòng nguyên liệu"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
+                      </div>
+
+                      {/* Dòng 2: Số lượng + đơn vị | Trừ thô | Thành tiền đầy đủ */}
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={line.qty}
+                            onChange={(e) => updateLine('recipe', idx, { qty: Math.max(0, Number(e.target.value) || 0) })}
+                            className="w-20 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-white text-right text-[13px] font-semibold tabular-nums"
+                          />
+                          <span className="text-[12px] text-[#665E55]">{ing?.usageUnit || ''}</span>
+                        </div>
+                        <div className="text-[11.5px] text-[#665E55] tabular-nums">
+                          {ing ? `Trừ thô: ${formatNumber(rawQty, 1)} ${ing.usageUnit}` : '—'}
+                        </div>
+                        <div className="font-semibold text-[13px] text-[#1E1B18] tabular-nums ml-auto">
+                          {formatVnd(lineCost)}
+                        </div>
                       </div>
                     </div>
                   );
@@ -278,16 +286,16 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
           </div>
 
           {/* Bao bì mang đi / giao hàng */}
-          <div className="rounded-2xl border border-[#E5E0D7] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
+          <div className="rounded-2xl border border-[#E5E0D7] p-3 sm:p-4 space-y-3">
+            <div className="flex items-start sm:items-center justify-between gap-2">
+              <div className="min-w-0">
                 <h4 className="font-bold text-[14px] text-[#1E1B18]">Bao bì khi bán Mang đi / App giao hàng</h4>
                 <p className="text-[11.5px] text-[#665E55]">Chỉ trừ khi đơn chọn kênh Mang về hoặc App (GrabFood, ShopeeFood...).</p>
               </div>
               <button
                 type="button"
                 onClick={() => addLine('takeawayPackaging')}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EFECE6] hover:bg-[#e3ddd2] text-[12px] font-bold"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EFECE6] hover:bg-[#e3ddd2] text-[12px] font-bold shrink-0 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" /> Thêm bao bì
               </button>
@@ -296,12 +304,15 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
               const ing = ingMap.get(line.ingredientId);
               const lineCost = ing ? line.qty * ing.unitCost : 0;
               return (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-[#F7F5F0] p-2 rounded-xl">
-                  <div className="col-span-7">
+                <div
+                  key={idx}
+                  className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D7]/80 p-2.5 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
                     <select
                       value={line.ingredientId}
                       onChange={(e) => updateLine('takeawayPackaging', idx, { ingredientId: e.target.value })}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-white text-[12.5px]"
+                      className="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-[#E5E0D7] bg-white text-[13px]"
                     >
                       {ingredients.map((i) => (
                         <option key={i.id} value={i.id}>
@@ -309,28 +320,30 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
                         </option>
                       ))}
                     </select>
-                  </div>
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={line.qty}
-                      onChange={(e) =>
-                        updateLine('takeawayPackaging', idx, { qty: Math.max(0, Number(e.target.value) || 0) })
-                      }
-                      className="w-full px-2 py-1.5 rounded-lg border border-[#E5E0D7] bg-white text-right text-[12.5px] font-bold tabular-nums"
-                    />
-                  </div>
-                  <div className="col-span-2 text-right font-bold text-[12.5px] tabular-nums">{formatVnd(lineCost)}</div>
-                  <div className="col-span-1 text-right">
                     <button
                       type="button"
                       onClick={() => removeLine('takeawayPackaging', idx)}
-                      className="p-1 rounded-lg hover:bg-[#FDEAEA] text-[#C93B3B]"
+                      className="w-8 h-8 rounded-lg hover:bg-[#FDEAEA] text-[#C93B3B] flex items-center justify-center shrink-0"
+                      aria-label="Xóa bao bì"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={line.qty}
+                        onChange={(e) =>
+                          updateLine('takeawayPackaging', idx, { qty: Math.max(0, Number(e.target.value) || 0) })
+                        }
+                        className="w-20 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-white text-right text-[13px] font-semibold tabular-nums"
+                      />
+                      <span className="text-[12px] text-[#665E55]">{ing?.usageUnit || ''}</span>
+                    </div>
+                    <div className="font-semibold text-[13px] text-[#1E1B18] tabular-nums">{formatVnd(lineCost)}</div>
                   </div>
                 </div>
               );
@@ -338,7 +351,7 @@ export const RecipeEditorModal: React.FC<RecipeEditorModalProps> = ({
           </div>
 
           {/* Trợ lý định giá F&B */}
-          <div className="rounded-2xl bg-[#E6F4EE] border border-[#1F7A5A]/30 p-4 space-y-2.5">
+          <div className="rounded-2xl bg-[#E6F4EE] border border-[#1F7A5A]/30 p-3 sm:p-4 space-y-2.5">
             <div className="flex items-center gap-2 font-bold text-[#1F7A5A] text-[13.5px]">
               <Calculator className="w-4 h-4" />
               Trợ lý định giá chuẩn F&amp;B (mục tiêu Food Cost {targetFoodCostPercent}%)

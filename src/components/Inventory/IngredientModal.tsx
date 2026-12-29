@@ -62,16 +62,16 @@ export const IngredientModal: React.FC<IngredientModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto">
-        <div className="px-6 py-4 bg-[#1E1B18] text-white flex items-center justify-between">
-          <h3 className="font-bold text-lg">{initial ? 'Sửa nguyên liệu' : 'Thêm nguyên liệu mới'}</h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-1.5 sm:p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto max-h-[94vh] flex flex-col">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-[#1E1B18] text-white flex items-center justify-between gap-2 shrink-0">
+          <h3 className="font-bold text-[16px] sm:text-lg">{initial ? 'Sửa nguyên liệu' : 'Thêm nguyên liệu mới'}</h3>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-3.5 sm:p-6 space-y-4 overflow-y-auto flex-1">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <label className="block text-[12px] font-bold text-[#1E1B18] mb-1">Tên nguyên liệu</label>

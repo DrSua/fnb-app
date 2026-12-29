@@ -86,25 +86,25 @@ export const ItemCustomizeModal: React.FC<ItemCustomizeModalProps> = ({
   const foodCostPct = unitPrice > 0 ? (breakdown.totalCogs / unitPrice) * 100 : 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-1.5 sm:p-4">
+      <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden flex flex-col max-h-[94vh]">
         {/* Header */}
-        <div className="px-5 py-4 bg-[#F7F5F0] border-b border-[#E5E0D7] flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="px-4 py-3 sm:px-5 sm:py-4 bg-[#F7F5F0] border-b border-[#E5E0D7] flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-12 h-12 rounded-xl bg-white border border-[#E5E0D7] flex items-center justify-center text-2xl shrink-0">
               {item.imageEmoji}
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-bold text-[16px] text-[#1E1B18] leading-snug">{item.name}</h3>
               <p className="text-[12px] text-[#665E55] mt-0.5">{item.description}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-[#E5E0D7]/60 text-[#665E55]">
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-[#E5E0D7]/60 text-[#665E55] shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-5 overflow-y-auto flex-1">
+        <div className="p-3.5 sm:p-5 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
           {/* Chọn Size */}
           {item.sizes && item.sizes.length > 0 && (
             <div>

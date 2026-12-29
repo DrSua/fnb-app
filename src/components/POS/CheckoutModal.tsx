@@ -58,23 +58,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const cashInsufficient = method === 'cash' && cashInput < financials.finalTotal;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden">
-        <div className="px-6 py-4 bg-[#1E1B18] text-white flex items-center justify-between">
-          <div>
-            <h3 className="font-black text-lg">Thanh toán đơn {previewOrderCode}</h3>
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-1.5 sm:p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto max-h-[94vh] flex flex-col">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-[#1E1B18] text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
+            <h3 className="font-black text-[16px] sm:text-lg">Thanh toán đơn {previewOrderCode}</h3>
             <p className="text-[12px] text-[#C8C0B4]">
               {tableName ? `${tableName} • ` : ''}
               {channel.name}
               {channel.commissionPercent > 0 ? ` (Phí sàn ${channel.commissionPercent}%)` : ''}
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10">
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-3.5 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
           {/* Số tiền cần thu */}
           <div className="rounded-2xl bg-[#FDEEE9] border border-[#D95D39]/25 p-4 flex items-center justify-between">
             <div>

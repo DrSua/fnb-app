@@ -199,10 +199,10 @@ export const BarcodeTrayOutModal: React.FC<BarcodeTrayOutModalProps> = ({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-1.5 sm:p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto max-h-[94vh] flex flex-col">
         {/* Header */}
-        <div className="px-6 py-4 bg-[#1E1B18] text-white flex items-center justify-between shrink-0">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-[#1E1B18] text-white flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#D95D39] flex items-center justify-center">
               <PackageMinus className="w-5 h-5" />
@@ -350,8 +350,71 @@ export const BarcodeTrayOutModal: React.FC<BarcodeTrayOutModalProps> = ({
                 Quét mã vạch trên bịch hàng hoặc chạm nhanh vào danh sách phía trên để xuất ra khay Buffet.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-[12.5px]">
+              <>
+                {/* Dạng thẻ gọn đầy đủ thông tin trên điện thoại */}
+                <div className="sm:hidden divide-y divide-[#F2EFE9]">
+                  {lines.map((line, idx) => {
+                    const ing = ingMap.get(line.ingredientId);
+                    if (!ing) return null;
+                    const meta = getTrayPackMeta(ing);
+                    const poolInfo = ing.buffetPool ? POOL_LABELS[ing.buffetPool] : null;
+                    const remainingPack = ing.currentStock / meta.packSizeInUsage;
+                    const rowCost = meta.packCost * line.packQty;
+                    return (
+                      <div key={line.ingredientId} className="p-3 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[13.5px] text-[#1E1B18] leading-snug">{ing.name}</div>
+                            <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
+                              {poolInfo && (
+                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${poolInfo.cls}`}>
+                                  {poolInfo.label}
+                                </span>
+                              )}
+                              <span className="text-[11px] text-[#665E55] tabular-nums">
+                                Tồn: {formatNumber(remainingPack, 1)} {meta.packUnit}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
+                            className="w-8 h-8 rounded-lg hover:bg-[#FDEAEA] text-[#C93B3B] flex items-center justify-center shrink-0"
+                            aria-label="Xóa dòng xuất"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={0.5}
+                              step="any"
+                              value={line.packQty}
+                              onChange={(e) => {
+                                const val = Math.max(0.5, Number(e.target.value) || 0.5);
+                                setLines((prev) =>
+                                  prev.map((l, i) => (i === idx ? { ...l, packQty: val } : l))
+                                );
+                              }}
+                              className="w-20 px-2.5 py-1.5 rounded-lg border border-[#E5E0D7] bg-[#F7F5F0] text-right text-[13px] font-semibold tabular-nums"
+                            />
+                            <span className="text-[12px] text-[#665E55]">{meta.packUnit}</span>
+                          </div>
+                          <div className="text-right tabular-nums">
+                            <div className="text-[10.5px] text-[#8C8276]">{formatVnd(meta.packCost)}/{meta.packUnit}</div>
+                            <div className="font-semibold text-[13.5px] text-[#D95D39]">{formatVnd(rowCost)}</div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Bảng trên màn hình lớn */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-left text-[12.5px]">
                   <thead className="bg-[#FAF8F5] text-[#665E55] text-[11px] uppercase border-b border-[#E5E0D7]">
                     <tr>
                       <th className="py-2.5 px-3">Nguyên liệu / Rổ chi phí</th>
@@ -425,7 +488,8 @@ export const BarcodeTrayOutModal: React.FC<BarcodeTrayOutModalProps> = ({
                     })}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </div>
         </div>

@@ -124,9 +124,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto">
-        <div className="px-6 py-4 bg-[#1E1B18] text-white flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-1.5 sm:p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto max-h-[94vh] flex flex-col">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 bg-[#1E1B18] text-white flex items-center justify-between gap-2 shrink-0">
           <div>
             <h2 className="font-black text-lg">Cài đặt cửa hàng &amp; Sao lưu</h2>
             <p className="text-[12px] text-[#B8AFA2]">Logo, tên quán, mô hình bán, hóa đơn K80 &amp; dữ liệu</p>
@@ -136,7 +136,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-3.5 sm:p-6 space-y-4 overflow-y-auto flex-1">
           {/* Logo quán tùy chỉnh */}
           <div className="rounded-2xl border border-[#E5E0D7] bg-[#FAF8F5] p-3.5 flex items-center gap-3.5">
             <img

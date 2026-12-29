@@ -1193,7 +1193,7 @@ function PosApplication() {
           isPcPreviewFrame
             ? 'overflow-y-auto p-3'
             : isMobileLayout
-            ? 'p-3 pb-24'
+            ? 'px-2.5 py-2.5 pb-24'
             : 'p-4 sm:p-5 max-w-[1600px] w-full mx-auto'
         }`}
       >
