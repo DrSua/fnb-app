@@ -1,5 +1,5 @@
 // Service worker (chỉ đăng ký ở bản production) giúp cài FnB App thành Web App / WebAPK và cập nhật 1 chạm
-const CACHE_NAME = 'fnb-app-shell-v18';
+const CACHE_NAME = 'fnb-app-shell-v19';
 const PRECACHE_ASSETS = [
   './',
   './index.html',

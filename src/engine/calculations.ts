@@ -837,3 +837,93 @@ export function usesBuffetPoolCosting(item?: MenuItem | null): boolean {
   if (!item) return false;
   return Boolean(item.isBuffetPackage) && item.recipe.length === 0;
 }
+
+export interface BuffetTurnItemSummary {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface BuffetTurnRow {
+  turnNumber: number;
+  orderId: string;
+  orderCode: string;
+  createdAt: string;
+  totalTickets: number;
+  revenue: number;
+  items: BuffetTurnItemSummary[];
+  channelName: string;
+}
+
+export interface BuffetTurnReport {
+  totalTurns: number;
+  totalTickets: number;
+  totalRevenue: number;
+  avgTicketsPerTurn: number;
+  avgRevenuePerTurn: number;
+  byTicketType: { name: string; quantity: number; revenue: number }[];
+  turns: BuffetTurnRow[];
+}
+
+function isBuffetTicketLine(item: CartItem): boolean {
+  if (item.isBuffetPackage) return true;
+  if (item.isBuffetIncluded) return false;
+  return /vé|buffet/i.test(item.name);
+}
+
+/**
+ * Thống kê bán vé Buffet theo từng lượt khách (mỗi đơn có vé Buffet = 1 lượt).
+ * VD: Lượt 1 bán 4 vé (2 vé tiêu chuẩn, 2 vé trẻ em), Lượt 2 bán 2 vé (2 vé nâng cao 79K)...
+ */
+export function calcBuffetTurnReport(orders: Order[]): BuffetTurnReport {
+  const qualifying = orders
+    .filter((o) => o.status === 'completed' && o.items.some(isBuffetTicketLine))
+    .slice()
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+  const typeMap = new Map<string, { name: string; quantity: number; revenue: number }>();
+  const turns: BuffetTurnRow[] = [];
+  let totalTickets = 0;
+  let totalRevenue = 0;
+
+  qualifying.forEach((order, idx) => {
+    const ticketItems = order.items.filter(isBuffetTicketLine);
+    const turnTickets = ticketItems.reduce((s, it) => s + it.quantity, 0);
+    const itemSummaries: BuffetTurnItemSummary[] = ticketItems.map((it) => ({
+      name: it.name,
+      quantity: it.quantity,
+      unitPrice: it.unitPrice,
+    }));
+
+    for (const it of ticketItems) {
+      const prev = typeMap.get(it.name) ?? { name: it.name, quantity: 0, revenue: 0 };
+      prev.quantity += it.quantity;
+      prev.revenue += it.unitPrice * it.quantity;
+      typeMap.set(it.name, prev);
+    }
+
+    totalTickets += turnTickets;
+    totalRevenue += order.finalTotal;
+    turns.push({
+      turnNumber: idx + 1,
+      orderId: order.id,
+      orderCode: order.orderCode,
+      createdAt: order.createdAt,
+      totalTickets: turnTickets,
+      revenue: order.finalTotal,
+      items: itemSummaries,
+      channelName: order.channelName,
+    });
+  });
+
+  const totalTurns = turns.length;
+  return {
+    totalTurns,
+    totalTickets,
+    totalRevenue,
+    avgTicketsPerTurn: totalTurns > 0 ? Math.round((totalTickets / totalTurns) * 10) / 10 : 0,
+    avgRevenuePerTurn: totalTurns > 0 ? Math.round(totalRevenue / totalTurns) : 0,
+    byTicketType: Array.from(typeMap.values()).sort((a, b) => b.quantity - a.quantity),
+    turns,
+  };
+}

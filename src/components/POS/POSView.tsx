@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  LayoutGrid,
   Link2,
   Lock,
   Minus,
@@ -60,6 +61,7 @@ import { MoneyInput } from '../common/MoneyInput';
 import { MenuItemThumb } from '../common/MenuItemThumb';
 import { CheckoutModal } from './CheckoutModal';
 import { TableQrManagerModal } from './TableQrManagerModal';
+import { TableMapConfigModal } from './TableMapConfigModal';
 import { QrRequestsModal } from './QrRequestsModal';
 import { CustomerQrOrderView } from './CustomerQrOrderView';
 
@@ -94,6 +96,7 @@ interface POSViewProps {
   onOpenTrayOut: () => void;
   onOpenBuffetConfig: () => void;
   onOpenDeliveryPartners: () => void;
+  onSaveTableConfig: (showTableMap: boolean, tables: TableEntity[]) => void;
   onShowReceipt: (order: Order) => void;
   onRegisterBackHandler?: (handler: (() => boolean) | null) => void;
 }
@@ -117,11 +120,16 @@ export const POSView: React.FC<POSViewProps> = ({
   onOpenTrayOut,
   onOpenBuffetConfig,
   onOpenDeliveryPartners,
+  onSaveTableConfig,
   onShowReceipt,
   onRegisterBackHandler,
 }) => {
-  const hasTables = state.tables.length > 0;
   const isPureBuffetModel = isBuffetModel(model.id);
+  const showTableMap =
+    state.settings.showTableMap !== undefined
+      ? state.settings.showTableMap
+      : !isPureBuffetModel && state.tables.length > 0;
+  const hasTables = showTableMap && state.tables.length > 0;
   const isBuffet = isBuffetServiceActive(state);
   const buffetTiers = state.buffetTiers ?? [];
 
@@ -143,6 +151,7 @@ export const POSView: React.FC<POSViewProps> = ({
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
   const [qrManagerOpen, setQrManagerOpen] = useState<boolean>(false);
   const [qrRequestsOpen, setQrRequestsOpen] = useState<boolean>(false);
+  const [tableConfigOpen, setTableConfigOpen] = useState<boolean>(false);
   const [previewQrTableId, setPreviewQrTableId] = useState<string | null>(null);
   const [previewOrderCode, setPreviewOrderCode] = useState<string>('');
   const [mobileCartOpen, setMobileCartOpen] = useState<boolean>(false);
@@ -156,7 +165,11 @@ export const POSView: React.FC<POSViewProps> = ({
 
   // Chỉ reset khi người dùng chuyển mô hình kinh doanh khác
   useEffect(() => {
-    const modelHasTables = state.tables.length > 0;
+    const defaultShow =
+      state.settings.showTableMap !== undefined
+        ? state.settings.showTableMap
+        : !isBuffetModel(state.modelId) && state.tables.length > 0;
+    const modelHasTables = defaultShow && state.tables.length > 0;
     setSelectedTableId(null);
     setChannelId(state.channels[0]?.id ?? 'dine_in');
     setCart([]);
@@ -172,10 +185,22 @@ export const POSView: React.FC<POSViewProps> = ({
     setLockedPrompt(null);
   }, [state.modelId]);
 
+  useEffect(() => {
+    if (!hasTables && selectedTableId) {
+      setSelectedTableId(null);
+      setPickingTableForSave(false);
+    }
+    if (!hasTables) setFullMenuOpen(true);
+  }, [hasTables, selectedTableId]);
+
   // Đăng ký xử lý nút Back / vuốt quay lại trong màn Bán Hàng (không bị thoát app!)
   useEffect(() => {
     if (!onRegisterBackHandler) return;
     onRegisterBackHandler(() => {
+      if (tableConfigOpen) {
+        setTableConfigOpen(false);
+        return true;
+      }
       if (previewQrTableId) {
         setPreviewQrTableId(null);
         return true;
@@ -859,6 +884,17 @@ export const POSView: React.FC<POSViewProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setTableConfigOpen(true)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 ${
+              showTableMap
+                ? 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/30'
+                : 'bg-white text-[#665E55] border-[#E5E0D7]'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" /> Sơ đồ bàn: {showTableMap ? 'Bật' : 'Tắt'}
+          </button>
+          <button
+            type="button"
             onClick={onOpenBuffetConfig}
             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 ${
               isBuffet
@@ -1146,6 +1182,13 @@ export const POSView: React.FC<POSViewProps> = ({
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-[#D95D39]" /> Có khách
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setTableConfigOpen(true)}
+                  className="px-2 py-0.5 rounded-lg bg-[#F7F5F0] border border-[#E5E0D7] text-[#1E1B18] text-[10.5px] font-medium"
+                >
+                  Cài bàn
+                </button>
               </div>
             </div>
 
@@ -1449,6 +1492,17 @@ export const POSView: React.FC<POSViewProps> = ({
           showToast('Đã từ chối yêu cầu QR');
         }}
         onClose={() => setQrRequestsOpen(false)}
+      />
+
+      <TableMapConfigModal
+        open={tableConfigOpen}
+        showTableMap={showTableMap}
+        tables={state.tables}
+        onSave={(nextShow, nextTables) => {
+          onSaveTableConfig(nextShow, nextTables);
+          showToast(nextShow ? `Đã bật sơ đồ (${nextTables.length} bàn)` : 'Đã ẩn sơ đồ bàn');
+        }}
+        onClose={() => setTableConfigOpen(false)}
       />
 
       {previewQrTableId && (

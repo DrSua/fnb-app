@@ -16,6 +16,7 @@ import {
   StockMovement,
   StoreSettings,
   StoreState,
+  TableEntity,
 } from './types/fnb';
 import { BUSINESS_MODEL_MAP } from './data/models';
 import {
@@ -983,6 +984,14 @@ function PosApplication() {
     updateState((prev) => ({ ...prev, settings }));
   };
 
+  const handleSaveTableConfig = (showTableMap: boolean, tables: TableEntity[]) => {
+    updateState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, showTableMap },
+      tables,
+    }));
+  };
+
   const handleSaveDeliveryPartners = (partners: DeliveryPartnersSettings) => {
     const spTotal = Math.min(
       90,
@@ -1277,6 +1286,7 @@ function PosApplication() {
             onOpenTrayOut={() => setTrayOutOpen(true)}
             onOpenBuffetConfig={() => setBuffetConfigOpen(true)}
             onOpenDeliveryPartners={() => setDeliveryPartnersOpen(true)}
+            onSaveTableConfig={handleSaveTableConfig}
             onShowReceipt={setReceiptOrder}
             onRegisterBackHandler={(fn) => {
               posBackHandlerRef.current = fn;

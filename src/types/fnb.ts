@@ -344,6 +344,7 @@ export interface StoreSettings {
   activeBranchId?: string;
   activeStaffName?: string;
   deliveryPartners?: DeliveryPartnersSettings;
+  showTableMap?: boolean; // Bật/tắt hiển thị sơ đồ bàn ở màn Bán Hàng
 }
 
 export interface StoreState {

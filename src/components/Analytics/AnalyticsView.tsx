@@ -12,6 +12,7 @@ import {
 import { exportOrdersToCsv } from '../../storage/repository';
 import { OrderDetailModal } from './OrderDetailModal';
 import { BuffetProfitPanel } from './BuffetProfitPanel';
+import { BuffetTurnReportCard } from './BuffetTurnReportCard';
 
 interface AnalyticsViewProps {
   state: StoreState;
@@ -137,15 +138,18 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     <div className="space-y-4">
       {/* Bảng tính lợi nhuận riêng cho Combo Buffet (hiện ở MỌI mô hình khi bật Combo Buffet) */}
       {isBuffetServiceActive(state) ? (
-        <BuffetProfitPanel
-          state={state}
-          isMobileLayout={isMobileLayout}
-          onSaveClosing={onSaveBuffetClosing}
-          onChangeCostingMode={onChangeBuffetCostingMode}
-          onOpenTrayOut={onOpenTrayOut}
-          onOpenBuffetConfig={onOpenBuffetConfig}
-          onGoToStocktake={onGoToStocktake}
-        />
+        <>
+          <BuffetTurnReportCard orders={state.orders} isMobileLayout={isMobileLayout} />
+          <BuffetProfitPanel
+            state={state}
+            isMobileLayout={isMobileLayout}
+            onSaveClosing={onSaveBuffetClosing}
+            onChangeCostingMode={onChangeBuffetCostingMode}
+            onOpenTrayOut={onOpenTrayOut}
+            onOpenBuffetConfig={onOpenBuffetConfig}
+            onGoToStocktake={onGoToStocktake}
+          />
+        </>
       ) : (
         <div className="rounded-2xl bg-[#FAF6EA] border border-[#D4AF37]/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="text-[12px] text-[#4A433C]">

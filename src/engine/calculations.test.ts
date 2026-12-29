@@ -3,6 +3,7 @@ import {
   calcBreakEven,
   calcBuffetActualVsTheoretical,
   calcBuffetShiftProfit,
+  calcBuffetTurnReport,
   calcEffectiveUnitCost,
   calcItemCostBreakdown,
   calcMenuEngineering,
@@ -506,5 +507,70 @@ describe('F&B Calculation Engine', () => {
     expect(usesBuffetPoolCosting(ticketWithoutBom)).toBe(true);
     expect(usesBuffetPoolCosting(ticketWithBom)).toBe(false);
     expect(usesBuffetPoolCosting(null)).toBe(false);
+  });
+
+  it('thống kê chính xác vé Buffet theo từng lượt khách', () => {
+    const orders: Order[] = [
+      {
+        id: 't1',
+        orderCode: 'HD01',
+        createdAt: '2026-12-29T10:00:00.000Z',
+        modelId: 'buffet_skewer',
+        orderType: 'dine_in',
+        channelId: 'dine_in',
+        channelName: 'Tại quán',
+        pax: 4,
+        items: [
+          { lineId: '1', menuItemId: 'skv_69_a', name: 'Vé Buffet Tiêu Chuẩn 69K', quantity: 2, unitPrice: 69000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true },
+          { lineId: '2', menuItemId: 'skv_69_c', name: 'Vé Buffet Trẻ Em 49K', quantity: 2, unitPrice: 49000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true, isChildTicket: true },
+        ],
+        subtotal: 236000,
+        discountAmount: 0,
+        finalTotal: 236000,
+        commissionPercent: 0,
+        commissionAmount: 0,
+        totalCogs: 0,
+        grossProfit: 236000,
+        netContribution: 236000,
+        paymentMethod: 'cash',
+        status: 'completed',
+        deductions: [],
+      },
+      {
+        id: 't2',
+        orderCode: 'HD02',
+        createdAt: '2026-12-29T11:00:00.000Z',
+        modelId: 'buffet_skewer',
+        orderType: 'dine_in',
+        channelId: 'dine_in',
+        channelName: 'Tại quán',
+        pax: 2,
+        items: [
+          { lineId: '3', menuItemId: 'skv_79_a', name: 'Vé Buffet Nâng Cao (+Lẩu) 79K', quantity: 2, unitPrice: 79000, recipeMultiplier: 1, selectedToppings: [], unitCogs: 0, isBuffetPackage: true },
+        ],
+        subtotal: 158000,
+        discountAmount: 0,
+        finalTotal: 158000,
+        commissionPercent: 0,
+        commissionAmount: 0,
+        totalCogs: 0,
+        grossProfit: 158000,
+        netContribution: 158000,
+        paymentMethod: 'vietqr',
+        status: 'completed',
+        deductions: [],
+      },
+    ];
+
+    const report = calcBuffetTurnReport(orders);
+    expect(report.totalTurns).toBe(2);
+    expect(report.totalTickets).toBe(6);
+    expect(report.avgTicketsPerTurn).toBe(3);
+    expect(report.totalRevenue).toBe(394000);
+    expect(report.turns[0].turnNumber).toBe(1);
+    expect(report.turns[0].totalTickets).toBe(4);
+    expect(report.turns[1].turnNumber).toBe(2);
+    expect(report.turns[1].totalTickets).toBe(2);
+    expect(report.byTicketType).toHaveLength(3);
   });
 });
