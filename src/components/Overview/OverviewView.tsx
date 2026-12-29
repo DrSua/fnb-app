@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Building2,
   Calendar,
   Eye,
@@ -7,10 +8,11 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { BusinessModelMeta, Order, StoreState } from '../../types/fnb';
+import { BusinessModelId, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
 import { isBuffetServiceActive } from '../../engine/calculations';
-import { formatCompactVnd, formatPercent } from '../../utils/format';
+import { formatCompactVnd, formatPercent, formatVnd } from '../../utils/format';
 import { DonutChartCard, DonutSlice, HourlyLineChartCard, HourlyPoint } from './OverviewCharts';
+import { PlaybookView } from '../Playbook/PlaybookView';
 
 type DatePreset = 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
 
@@ -18,6 +20,7 @@ interface OverviewViewProps {
   state: StoreState;
   model: BusinessModelMeta;
   isMobileLayout?: boolean;
+  onSwitchModel: (modelId: BusinessModelId) => void;
 }
 
 const HIDE_PROFIT_KEY = 'fnb_hide_overview_profit';
@@ -58,7 +61,9 @@ function formatDayShort(d: Date): string {
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
   state,
+  model,
   isMobileLayout = false,
+  onSwitchModel,
 }) => {
   const now = new Date();
   const [datePreset, setDatePreset] = useState<DatePreset>('today');
@@ -228,6 +233,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         id: k,
         label: v.label,
         value: dailyMetric === 'revenue' ? v.revenue : dailyMetric === 'orders' ? v.orders : v.tickets,
+        subLabel:
+          dailyMetric === 'revenue'
+            ? `${v.orders} đơn${v.tickets > 0 ? ` • ${v.tickets} vé` : ''}`
+            : dailyMetric === 'orders'
+            ? formatCompactVnd(v.revenue)
+            : `${v.orders} đơn`,
         color: PALETTE[i % PALETTE.length],
       }));
   }, [currentOrders, dailyMetric]);
@@ -296,33 +307,42 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const menuCatMap = new Map<string, string>();
     for (const m of state.menuItems) menuCatMap.set(m.id, m.category);
 
-    const bucket = new Map<string, number>();
+    const bucket = new Map<string, { revenue: number; qty: number }>();
     for (const o of currentOrders) {
       for (const item of o.items) {
         const cat = menuCatMap.get(item.menuItemId) || (item.isBuffetPackage ? 'Combo Buffet' : 'Món khác');
-        bucket.set(cat, (bucket.get(cat) ?? 0) + item.unitPrice * item.quantity);
+        const prev = bucket.get(cat) ?? { revenue: 0, qty: 0 };
+        prev.revenue += item.unitPrice * item.quantity;
+        prev.qty += item.quantity;
+        bucket.set(cat, prev);
       }
     }
     return Array.from(bucket.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([cat, rev], i) => ({
+      .sort((a, b) => b[1].revenue - a[1].revenue)
+      .map(([cat, v], i) => ({
         id: cat,
         label: cat,
-        value: rev,
+        value: v.revenue,
+        subLabel: `${v.qty} món/vé`,
         color: PALETTE[i % PALETTE.length],
       }));
   }, [currentOrders, state.menuItems]);
 
   // 6. Biểu đồ tròn hình thức thanh toán (Chuyển khoản, Tiền mặt, Cà thẻ)
   const paymentSlices: DonutSlice[] = useMemo(() => {
-    const bucket = { vietqr: 0, cash: 0, card_ewallet: 0 };
+    const bucket = {
+      vietqr: { rev: 0, orders: 0 },
+      cash: { rev: 0, orders: 0 },
+      card_ewallet: { rev: 0, orders: 0 },
+    };
     for (const o of currentOrders) {
-      bucket[o.paymentMethod] = (bucket[o.paymentMethod] ?? 0) + o.finalTotal;
+      bucket[o.paymentMethod].rev += o.finalTotal;
+      bucket[o.paymentMethod].orders += 1;
     }
     return [
-      { id: 'vietqr', label: 'Chuyển khoản', value: bucket.vietqr, color: '#1F7A5A' },
-      { id: 'cash', label: 'Tiền mặt', value: bucket.cash, color: '#D4AF37' },
-      { id: 'card_ewallet', label: 'Cà thẻ / Ví', value: bucket.card_ewallet, color: '#14110E' },
+      { id: 'vietqr', label: 'Chuyển khoản', value: bucket.vietqr.rev, subLabel: `${bucket.vietqr.orders} đơn`, color: '#1F7A5A' },
+      { id: 'cash', label: 'Tiền mặt', value: bucket.cash.rev, subLabel: `${bucket.cash.orders} đơn`, color: '#D4AF37' },
+      { id: 'card_ewallet', label: 'Cà thẻ / Ví', value: bucket.card_ewallet.rev, subLabel: `${bucket.card_ewallet.orders} đơn`, color: '#14110E' },
     ];
   }, [currentOrders]);
 
@@ -506,6 +526,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   ? (v) => formatCompactVnd(v)
                   : (v) => `${Math.round(v)}`
               }
+              formatDetailValue={
+                dailyMetric === 'revenue'
+                  ? formatVnd
+                  : dailyMetric === 'orders'
+                  ? (v) => `${Math.round(v)} đơn`
+                  : (v) => `${Math.round(v)} vé`
+              }
               headerRight={
                 <div className="inline-flex bg-[#F7F5F0] p-0.5 rounded-lg border border-[#E5E0D7]">
                   <button
@@ -549,6 +576,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               subtitle="Tỷ trọng doanh thu từng cửa hàng"
               slices={branchSlices}
               centerLabel="Chi nhánh"
+              formatDetailValue={formatVnd}
             />
           </div>
 
@@ -564,6 +592,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               subtitle="Doanh số & số đơn từng bạn"
               slices={staffSlices}
               centerLabel="Nhân viên"
+              formatDetailValue={formatVnd}
             />
           </div>
 
@@ -574,6 +603,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               subtitle="Nhóm món đóng góp doanh thu"
               slices={categorySlices}
               centerLabel="Ngành hàng"
+              formatDetailValue={formatVnd}
             />
           </div>
 
@@ -584,6 +614,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               subtitle="Chuyển khoản • Tiền mặt • Cà thẻ"
               slices={paymentSlices}
               centerLabel="Thanh toán"
+              formatDetailValue={formatVnd}
             />
           </div>
         </div>
@@ -602,6 +633,28 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             />
           ))}
         </div>
+      </div>
+
+      {/* 4. Cẩm nang vận hành & Máy tính điểm hòa vốn (gộp từ tab Cẩm nang cũ) */}
+      <div className="pt-3 mt-1 border-t border-[#E5E0D7] space-y-3">
+        <div className="flex items-center gap-2 px-0.5">
+          <span className="w-7 h-7 rounded-xl bg-[#14110E] text-[#F3CF6B] flex items-center justify-center shrink-0">
+            <BookOpen className="w-4 h-4" />
+          </span>
+          <div>
+            <h2 className="text-[15px] font-black text-[#1E1B18] leading-tight">
+              Cẩm nang vận hành &amp; Điểm hòa vốn
+            </h2>
+            <p className="text-[11px] text-[#8C8276]">
+              Phương pháp tính giá vốn, mẹo chống thất thoát và dự phóng lợi nhuận
+            </p>
+          </div>
+        </div>
+        <PlaybookView
+          activeModel={model}
+          isMobileLayout={isMobileLayout}
+          onSwitchModel={onSwitchModel}
+        />
       </div>
     </div>
   );

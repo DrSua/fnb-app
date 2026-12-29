@@ -50,7 +50,6 @@ import { POSView } from './components/POS/POSView';
 import { InventoryView } from './components/Inventory/InventoryView';
 import { MenuView } from './components/Menu/MenuView';
 import { AnalyticsView } from './components/Analytics/AnalyticsView';
-import { PlaybookView } from './components/Playbook/PlaybookView';
 import { ReceiptPrintModal } from './components/POS/ReceiptPrintModal';
 import { CustomerQrOrderView } from './components/POS/CustomerQrOrderView';
 import { BatchStockInLine } from './components/Inventory/BarcodeStockInModal';
@@ -1066,7 +1065,6 @@ function PosApplication() {
     inventory: 'Kho',
     menu: 'Menu',
     analytics: 'Báo cáo',
-    playbook: 'Cẩm nang',
   };
 
   const contentArea = (
@@ -1225,6 +1223,7 @@ function PosApplication() {
             state={state}
             model={model}
             isMobileLayout={isMobileLayout}
+            onSwitchModel={(mId) => handleSelectModel(mId, false)}
           />
         )}
         {activeTab === 'pos' && (
@@ -1281,13 +1280,6 @@ function PosApplication() {
             onOpenTrayOut={() => setTrayOutOpen(true)}
             onOpenBuffetConfig={() => setBuffetConfigOpen(true)}
             onGoToStocktake={handleGoToStocktake}
-          />
-        )}
-        {activeTab === 'playbook' && (
-          <PlaybookView
-            activeModel={model}
-            isMobileLayout={isMobileLayout}
-            onSwitchModel={(mId) => handleSelectModel(mId, false)}
           />
         )}
       </div>

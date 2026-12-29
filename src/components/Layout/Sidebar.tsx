@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   BarChart3,
-  BookOpen,
   LayoutDashboard,
   Package,
   RefreshCw,
@@ -29,7 +28,6 @@ const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.Co
   { id: 'inventory', label: 'Kho', shortLabel: 'Kho', icon: Package },
   { id: 'menu', label: 'Menu', shortLabel: 'Menu', icon: UtensilsCrossed },
   { id: 'analytics', label: 'Báo cáo', shortLabel: 'Báo cáo', icon: BarChart3 },
-  { id: 'playbook', label: 'Cẩm nang', shortLabel: 'Cẩm nang', icon: BookOpen },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({

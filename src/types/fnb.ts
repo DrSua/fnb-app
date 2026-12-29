@@ -45,7 +45,7 @@ export type CostingRule =
 
 export type PaymentMethod = 'cash' | 'vietqr' | 'card_ewallet';
 
-export type AppTab = 'overview' | 'pos' | 'inventory' | 'menu' | 'analytics' | 'playbook';
+export type AppTab = 'overview' | 'pos' | 'inventory' | 'menu' | 'analytics';
 
 // Hạng vé Buffet tự chọn (ăn không giới hạn theo từng mức giá vé)
 export type BuffetTierId = 'standard' | 'premium' | 'vip';
