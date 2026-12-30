@@ -1330,19 +1330,29 @@ function PosApplication() {
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className={`inline-flex items-center gap-1 ${
-              isMobileLayout ? 'px-2 py-1.5 text-[10.5px]' : 'px-2.5 py-2 text-[11.5px]'
-            } rounded-xl border font-medium transition-colors ${
-              membership
-                ? ROLE_META[membership.role].badgeCls
-                : 'bg-white text-[#1E1B18] border-[#E5E0D7] hover:border-[#D4AF37]'
-            }`}
-            title="Tài khoản OTP & Phân quyền chi nhánh"
+            className={
+              authUser
+                ? `inline-flex items-center justify-center p-2 rounded-xl border font-medium transition-colors ${
+                    membership
+                      ? ROLE_META[membership.role].badgeCls
+                      : 'bg-white text-[#1E1B18] border-[#E5E0D7] hover:border-[#D4AF37]'
+                  }`
+                : `inline-flex items-center justify-center whitespace-nowrap ${
+                    isMobileLayout ? 'px-2.5 py-1.5 text-[11px]' : 'px-3 py-2 text-[11.5px]'
+                  } rounded-xl border font-semibold transition-colors bg-white text-[#1E1B18] border-[#E5E0D7] hover:border-[#D4AF37]`
+            }
+            aria-label={
+              authUser
+                ? `Tài khoản ${authUser.email ?? ''}${membership ? ` (${ROLE_META[membership.role].shortLabel})` : ''}`
+                : 'Đăng nhập'
+            }
+            title={
+              authUser
+                ? `${authUser.email ?? 'Tài khoản'}${membership ? ` — ${ROLE_META[membership.role].label}` : ''}`
+                : 'Đăng nhập bằng OTP email'
+            }
           >
-            <UserCircle className="w-4 h-4 shrink-0" />
-            <span className={isMobileLayout ? 'hidden sm:inline' : ''}>
-              {membership ? ROLE_META[membership.role].shortLabel : 'Đăng nhập'}
-            </span>
+            {authUser ? <UserCircle className="w-4 h-4 shrink-0" /> : 'Đăng nhập'}
           </button>
           {perms.canManageSettings && (
             <button
