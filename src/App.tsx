@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, Settings, ShieldCheck, Smartphone, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, Settings, Smartphone, UserCircle, X } from 'lucide-react';
 import { User } from '@supabase/supabase-js';
 import {
   AppTab,
@@ -1339,7 +1339,7 @@ function PosApplication() {
             }`}
             title="Tài khoản OTP & Phân quyền chi nhánh"
           >
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <UserCircle className="w-4 h-4 shrink-0" />
             <span className={isMobileLayout ? 'hidden sm:inline' : ''}>
               {membership ? ROLE_META[membership.role].shortLabel : 'Đăng nhập'}
             </span>

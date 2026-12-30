@@ -5,7 +5,7 @@ import {
   Loader2,
   LogOut,
   Mail,
-  ShieldCheck,
+  UserCircle,
   Users,
   X,
 } from 'lucide-react';
@@ -103,7 +103,7 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
         <div className="px-4 py-3 sm:px-6 sm:py-4 bg-[#14110E] text-white flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-[#D4AF37]/20 border border-[#D4AF37]/45 text-[#F3CF6B] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5" />
+              <UserCircle className="w-5 h-5" />
             </span>
             <div className="min-w-0">
               <h2 className="text-[16px] sm:text-lg font-semibold text-[#F3CF6B] leading-snug">
