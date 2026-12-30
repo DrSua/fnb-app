@@ -18,6 +18,8 @@ interface AnalyticsViewProps {
   state: StoreState;
   model: BusinessModelMeta;
   isMobileLayout?: boolean;
+  canVoidOrder?: boolean;
+  allowedBranchIds?: string[] | null;
   onReprintOrder: (order: Order) => void;
   onVoidOrder: (orderId: string) => void;
   onSaveBuffetClosing: (
@@ -43,6 +45,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   state,
   model,
   isMobileLayout = false,
+  canVoidOrder = true,
+  allowedBranchIds = null,
   onReprintOrder,
   onVoidOrder,
   onSaveBuffetClosing,
@@ -57,9 +61,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
   const ingMap = useMemo(() => new Map(state.ingredients.map((i) => [i.id, i])), [state.ingredients]);
 
+  const scopedOrders = useMemo(() => {
+    if (allowedBranchIds === null) return state.orders;
+    return state.orders.filter((o) => allowedBranchIds.includes(o.branchId || 'cn1'));
+  }, [state.orders, allowedBranchIds]);
+
   const completedOrders = useMemo(
-    () => state.orders.filter((o) => o.status === 'completed'),
-    [state.orders]
+    () => scopedOrders.filter((o) => o.status === 'completed'),
+    [scopedOrders]
   );
 
   const kpi = useMemo(() => {
@@ -108,8 +117,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   }, [completedOrders, state.channels]);
 
   const matrix = useMemo(
-    () => calcMenuEngineering(state.orders, state.menuItems, ingMap),
-    [state.orders, state.menuItems, ingMap]
+    () => calcMenuEngineering(scopedOrders, state.menuItems, ingMap),
+    [scopedOrders, state.menuItems, ingMap]
   );
 
   const topItems = useMemo(() => matrix.slice(0, 6), [matrix]);
@@ -120,14 +129,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
   const filteredOrders = useMemo(() => {
     const q = normalizeVietnamese(orderSearch);
-    if (!q) return state.orders;
-    return state.orders.filter(
+    if (!q) return scopedOrders;
+    return scopedOrders.filter(
       (o) =>
         normalizeVietnamese(o.orderCode).includes(q) ||
         normalizeVietnamese(o.channelName).includes(q) ||
         normalizeVietnamese(o.tableName || '').includes(q)
     );
-  }, [state.orders, orderSearch]);
+  }, [scopedOrders, orderSearch]);
 
   const fcHealthy = kpi.foodCostPercent <= model.benchmarkMax;
   const fcMeterPos = Math.min(100, Math.max(0, (kpi.foodCostPercent / 60) * 100));
@@ -139,7 +148,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {/* Bảng tính lợi nhuận riêng cho Combo Buffet (hiện ở MỌI mô hình khi bật Combo Buffet) */}
       {isBuffetServiceActive(state) ? (
         <>
-          <BuffetTurnReportCard orders={state.orders} isMobileLayout={isMobileLayout} />
+          <BuffetTurnReportCard orders={scopedOrders} isMobileLayout={isMobileLayout} />
           <BuffetProfitPanel
             state={state}
             isMobileLayout={isMobileLayout}
@@ -540,7 +549,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           setSelectedOrder(null);
           onReprintOrder(ord);
         }}
-        onVoidOrder={onVoidOrder}
+        onVoidOrder={canVoidOrder ? onVoidOrder : () => {}}
         onClose={() => setSelectedOrder(null)}
       />
     </div>

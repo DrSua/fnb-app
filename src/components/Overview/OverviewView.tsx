@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Link2,
+  Lock,
   TrendingDown,
   TrendingUp,
   X,
@@ -22,6 +23,8 @@ interface OverviewViewProps {
   state: StoreState;
   model: BusinessModelMeta;
   isMobileLayout?: boolean;
+  canViewProfit?: boolean;
+  allowedBranchIds?: string[] | null;
   onSwitchModel: (modelId: BusinessModelId) => void;
   onOpenDeliveryPartners: () => void;
 }
@@ -67,6 +70,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   state,
   model,
   isMobileLayout = false,
+  canViewProfit = true,
+  allowedBranchIds = null,
   onSwitchModel,
   onOpenDeliveryPartners,
 }) => {
@@ -114,12 +119,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     });
   };
 
-  const branches = useMemo(() => {
+  const allBranches = useMemo(() => {
     if (state.settings.branches && state.settings.branches.length > 0) {
       return state.settings.branches;
     }
     return [{ id: 'cn1', name: 'Chi nhánh chính' }];
   }, [state.settings.branches]);
+
+  const branches = useMemo(() => {
+    if (allowedBranchIds === null) return allBranches;
+    return allBranches.filter((b) => allowedBranchIds.includes(b.id));
+  }, [allBranches, allowedBranchIds]);
+
+  const effectiveHideProfit = !canViewProfit || hideProfit;
+  const effectiveBranchId =
+    allowedBranchIds !== null && branchId === 'all' && branches.length === 1
+      ? branches[0].id
+      : branchId;
 
   const branchNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -201,8 +217,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   );
 
   const filterOrderByBranch = (o: Order) => {
-    if (branchId === 'all') return true;
-    return (o.branchId || 'cn1') === branchId;
+    const bid = o.branchId || 'cn1';
+    if (allowedBranchIds !== null && !allowedBranchIds.includes(bid)) return false;
+    if (effectiveBranchId === 'all') return true;
+    return bid === effectiveBranchId;
   };
 
   const currentOrders = useMemo(() => {
@@ -212,7 +230,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       const ts = new Date(o.createdAt).getTime();
       return ts >= startMs && ts <= endMs && filterOrderByBranch(o);
     });
-  }, [completedOrders, range, branchId]);
+  }, [completedOrders, range, effectiveBranchId, allowedBranchIds]);
 
   const prevOrders = useMemo(() => {
     const startMs = range.prevStart.getTime();
@@ -221,7 +239,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       const ts = new Date(o.createdAt).getTime();
       return ts >= startMs && ts <= endMs && filterOrderByBranch(o);
     });
-  }, [completedOrders, range, branchId]);
+  }, [completedOrders, range, effectiveBranchId, allowedBranchIds]);
 
   const revenue = currentOrders.reduce((s, o) => s + o.finalTotal, 0);
   const profit = currentOrders.reduce((s, o) => s + o.netContribution, 0);
@@ -445,12 +463,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="relative bg-white rounded-2xl border border-[#E5E0D7] px-3 py-2 flex items-center gap-2 shadow-sm">
           <Building2 className="w-4 h-4 text-[#1F7A5A] shrink-0" />
           <select
-            value={branchId}
+            value={effectiveBranchId}
             onChange={(e) => setBranchId(e.target.value)}
             className="w-full bg-transparent text-[12.5px] font-extrabold text-[#1E1B18] focus:outline-none truncate"
             aria-label="Chọn chi nhánh"
           >
-            <option value="all">Tất cả chi nhánh</option>
+            {(allowedBranchIds === null || branches.length > 1) && (
+              <option value="all">
+                {allowedBranchIds === null ? 'Tất cả chi nhánh' : 'Chi nhánh được giao'}
+              </option>
+            )}
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -525,27 +547,38 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span className="text-[11px] font-medium text-[#14110E]/75 uppercase tracking-wider">
                 Lợi nhuận
               </span>
-              <button
-                type="button"
-                onClick={toggleHideProfit}
-                className="p-1.5 rounded-xl bg-[#14110E]/10 hover:bg-[#14110E]/18 text-[#14110E] transition-colors"
-                title={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
-                aria-label={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
-              >
-                {hideProfit ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+              {canViewProfit ? (
+                <button
+                  type="button"
+                  onClick={toggleHideProfit}
+                  className="p-1.5 rounded-xl bg-[#14110E]/10 hover:bg-[#14110E]/18 text-[#14110E] transition-colors"
+                  title={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
+                  aria-label={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
+                >
+                  {hideProfit ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              ) : (
+                <span
+                  className="p-1.5 rounded-xl bg-[#14110E]/10 text-[#14110E]/65"
+                  title="Chỉ Quản Trị xem được lợi nhuận"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                </span>
+              )}
             </div>
             <div className="my-1.5">
               <div
                 className={`text-[30px] sm:text-[36px] font-semibold tabular-nums leading-none tracking-tight ${
-                  hideProfit ? 'text-[#14110E]/45' : profit >= 0 ? 'text-[#14110E]' : 'text-[#991B1B]'
+                  effectiveHideProfit ? 'text-[#14110E]/45' : profit >= 0 ? 'text-[#14110E]' : 'text-[#991B1B]'
                 }`}
               >
-                {hideProfit ? '••••••' : formatCompactVnd(profit)}
+                {effectiveHideProfit ? '••••••' : formatCompactVnd(profit)}
               </div>
             </div>
             <div className="inline-flex items-center text-[10.5px] sm:text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-1 rounded-xl w-fit max-w-full leading-snug">
-              {hideProfit ? (
+              {!canViewProfit ? (
+                <span className="text-[#14110E]/70">Chỉ Quản Trị xem</span>
+              ) : effectiveHideProfit ? (
                 <span className="text-[#14110E]/70">Tỷ suất: ••%</span>
               ) : (
                 <span className={profitMargin >= 0 ? 'text-[#0F5132]' : 'text-[#991B1B]'}>

@@ -17,6 +17,8 @@ interface SidebarProps {
   storeName: string;
   storeLogoUrl?: string;
   lowStockCount: number;
+  allowedTabs?: AppTab[];
+  canManageSettings?: boolean;
   isMobileLayout: boolean;
   isPcPreviewFrame: boolean; // true khi đang xem khung điện thoại trên màn hình máy tính
   onOpenModelSwitcher: () => void;
@@ -38,11 +40,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   storeName,
   storeLogoUrl,
   lowStockCount,
+  allowedTabs,
+  canManageSettings = true,
   isMobileLayout,
   isPcPreviewFrame,
   onOpenModelSwitcher,
   onOpenSettings,
 }) => {
+  const visibleNavItems = allowedTabs
+    ? NAV_ITEMS.filter((it) => allowedTabs.includes(it.id))
+    : NAV_ITEMS;
   if (!isMobileLayout) {
     // Thanh điều hướng bên trái cho chế độ Máy tính (Desktop)
     return (
@@ -85,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
@@ -118,14 +125,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
 
         <div className="p-3 border-t border-white/10 space-y-2">
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-[#D6CFC3] hover:bg-white/8 hover:text-white transition-colors"
-          >
-            <Settings className="w-[17px] h-[17px]" />
-            <span>Cài đặt &amp; Sao lưu</span>
-          </button>
+          {canManageSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-[#D6CFC3] hover:bg-white/8 hover:text-white transition-colors"
+            >
+              <Settings className="w-[17px] h-[17px]" />
+              <span>Cài đặt &amp; Sao lưu</span>
+            </button>
+          )}
           <div className="px-3.5 py-2 rounded-xl bg-[#1F7A5A]/20 border border-[#1F7A5A]/40">
             <div className="text-[11px] font-semibold text-[#6EE7B7]">Bản thử nghiệm 0đ</div>
             <div className="text-[10px] text-[#B8AFA2] leading-snug mt-0.5">
@@ -144,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <nav
       className={`${navPosition} z-40 bg-[#1E1B18] border-t border-white/10 px-1 pt-2 pb-safe flex items-center justify-around select-none`}
     >
-      {NAV_ITEMS.map((item) => {
+      {visibleNavItems.map((item) => {
         const Icon = item.icon;
         const isActive = activeTab === item.id;
         return (

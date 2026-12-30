@@ -70,6 +70,7 @@ interface POSViewProps {
   model: BusinessModelMeta;
   qrRequests: QrOrderRequest[];
   isMobileLayout?: boolean;
+  canViewCost?: boolean;
   onSaveTableCart: (
     tableId: string,
     cart: CartItem[],
@@ -113,6 +114,7 @@ export const POSView: React.FC<POSViewProps> = ({
   model,
   qrRequests,
   isMobileLayout = false,
+  canViewCost = true,
   onSaveTableCart,
   onCompleteOrder,
   onAcceptQrRequest,
@@ -146,6 +148,7 @@ export const POSView: React.FC<POSViewProps> = ({
   const [activeBuffetTier, setActiveBuffetTier] = useState<BuffetTierId>('standard');
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [showCostInfo, setShowCostInfo] = useState<boolean>(true);
+  const effectiveShowCost = canViewCost && showCostInfo;
   const [customizeItem, setCustomizeItem] = useState<MenuItem | null>(null);
   const [lockedPrompt, setLockedPrompt] = useState<{ item: MenuItem; tierId: BuffetTierId; tierName: string } | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
@@ -749,7 +752,7 @@ export const POSView: React.FC<POSViewProps> = ({
             <span className="font-bold tabular-nums">−{formatCompactVnd(financials.commissionAmount)}</span>
           </div>
         )}
-        {showCostInfo && cart.length > 0 && (
+        {effectiveShowCost && cart.length > 0 && (
           <div className="flex items-center justify-between text-[11.5px] bg-white border border-[#E5E0D7] rounded-xl px-2.5 py-1.5 tabular-nums">
             <span className="text-[#665E55]">Vốn / Lãi</span>
             <span className="font-bold">
@@ -931,18 +934,20 @@ export const POSView: React.FC<POSViewProps> = ({
           >
             <BellRing className="w-3.5 h-3.5" /> Đơn QR ({pendingQrCount})
           </button>
-          <button
-            type="button"
-            onClick={() => setShowCostInfo((v) => !v)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 ${
-              showCostInfo
-                ? 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/30'
-                : 'bg-white text-[#665E55] border-[#E5E0D7]'
-            }`}
-          >
-            {showCostInfo ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            {showCostInfo ? 'Vốn' : 'Ẩn vốn'}
-          </button>
+          {canViewCost && (
+            <button
+              type="button"
+              onClick={() => setShowCostInfo((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 ${
+                showCostInfo
+                  ? 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/30'
+                  : 'bg-white text-[#665E55] border-[#E5E0D7]'
+              }`}
+            >
+              {showCostInfo ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              {showCostInfo ? 'Vốn' : 'Ẩn vốn'}
+            </button>
+          )}
         </div>
 
         {/* 2. Ô tìm kiếm từ khóa thông minh + nút quét mã vạch bên trong */}
@@ -1317,7 +1322,7 @@ export const POSView: React.FC<POSViewProps> = ({
                           <span className="text-[11px] font-medium text-[#8C8276] truncate">
                             {item.category}
                           </span>
-                          {showCostInfo && item.price > 0 && (
+                          {effectiveShowCost && item.price > 0 && (
                             <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums ${isFoodCostHealthy(fc)}`}>
                               FC {formatPercent(fc, 0)}
                             </span>
@@ -1424,7 +1429,7 @@ export const POSView: React.FC<POSViewProps> = ({
         item={customizeItem}
         orderType={activeChannel.orderType}
         ingredientsMap={ingredientsMap}
-        showCostInfo={showCostInfo}
+        showCostInfo={effectiveShowCost}
         onClose={() => setCustomizeItem(null)}
         onAdd={(payload) => {
           const nextCart: CartItem[] = [

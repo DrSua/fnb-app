@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, Settings, Smartphone, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpCircle, Cloud, CloudOff, Download, Loader2, Monitor, Settings, ShieldCheck, Smartphone, X } from 'lucide-react';
+import { User } from '@supabase/supabase-js';
 import {
   AppTab,
   BuffetCostingMode,
@@ -17,7 +18,15 @@ import {
   StoreSettings,
   StoreState,
   TableEntity,
+  UserMembership,
 } from './types/fnb';
+import { getAllowedBranchIds, getRolePermissions, ROLE_META } from './auth/permissions';
+import {
+  getCurrentAuthSession,
+  resolveOrBootstrapMembership,
+  signOutAuth,
+  subscribeAuthState,
+} from './auth/authService';
 import { BUSINESS_MODEL_MAP } from './data/models';
 import {
   calcMovingAverageCost,
@@ -50,6 +59,8 @@ import { OverviewView } from './components/Overview/OverviewView';
 import { ModelOnboardingModal } from './components/Layout/ModelOnboardingModal';
 import { SettingsModal } from './components/Layout/SettingsModal';
 import { DeliveryPartnersModal } from './components/Layout/DeliveryPartnersModal';
+import { AuthOtpModal } from './components/Auth/AuthOtpModal';
+import { AccountsRolesModal } from './components/Auth/AccountsRolesModal';
 import { POSView } from './components/POS/POSView';
 import { InventoryView } from './components/Inventory/InventoryView';
 import { MenuView } from './components/Menu/MenuView';
@@ -160,6 +171,11 @@ function PosApplication() {
   const [modelModalOpen, setModelModalOpen] = useState<boolean>(!initialActiveModel);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [deliveryPartnersOpen, setDeliveryPartnersOpen] = useState<boolean>(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [membership, setMembership] = useState<UserMembership | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [accountsModalOpen, setAccountsModalOpen] = useState<boolean>(false);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [globalToast, setGlobalToast] = useState<string | null>(null);
   const {
@@ -201,7 +217,70 @@ function PosApplication() {
     }
   };
 
+  const activeWorkspaceCode = getSupabaseConfig()?.workspaceCode || 'quan-mac-dinh';
+  const perms = useMemo(() => getRolePermissions(membership?.role), [membership?.role]);
+  const allowedBranchIds = useMemo(() => getAllowedBranchIds(membership), [membership]);
+
+  // Theo dõi phiên đăng nhập Supabase Auth (OTP qua Email)
+  useEffect(() => {
+    let mounted = true;
+    void getCurrentAuthSession().then((session) => {
+      if (!mounted) return;
+      setAuthUser(session?.user ?? null);
+    });
+    const unsub = subscribeAuthState((_evt, session) => {
+      setAuthUser(session?.user ?? null);
+      if (!session?.user) {
+        setMembership(null);
+        setAuthError(null);
+      }
+    });
+    return () => {
+      mounted = false;
+      unsub();
+    };
+  }, [cloudRevision]);
+
+  // Nạp hoặc khởi tạo quyền Quản Trị cho tài khoản OTP đầu tiên của quán
+  useEffect(() => {
+    if (!authUser) {
+      setMembership(null);
+      setAuthError(null);
+      return;
+    }
+    let cancelled = false;
+    void resolveOrBootstrapMembership(activeWorkspaceCode, authUser).then((res) => {
+      if (cancelled) return;
+      if (res.ok && res.membership) {
+        setMembership(res.membership);
+        setAuthError(null);
+      } else {
+        setMembership(null);
+        setAuthError(res.error || 'Tài khoản chưa được cấp quyền.');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser, activeWorkspaceCode]);
+
+  // Chặn người dùng đứng ở tab không thuộc quyền (VD: Nhân Viên chỉ vào Bán Hàng)
+  useEffect(() => {
+    if (!perms.allowedTabs.includes(activeTab)) {
+      setActiveTab(perms.allowedTabs[0]);
+      setTabHistory([]);
+    }
+  }, [perms.allowedTabs, activeTab]);
+
   const handleGoBack = (): boolean => {
+    if (accountsModalOpen) {
+      setAccountsModalOpen(false);
+      return true;
+    }
+    if (authModalOpen) {
+      setAuthModalOpen(false);
+      return true;
+    }
     if (buffetConfigOpen) {
       setBuffetConfigOpen(false);
       return true;
@@ -604,11 +683,19 @@ function PosApplication() {
       orderType: payload.channel.orderType,
       channelId: payload.channel.id,
       channelName: payload.channel.name,
-      branchId: state.settings.activeBranchId || 'cn1',
+      branchId:
+        allowedBranchIds !== null
+          ? allowedBranchIds[0]
+          : state.settings.activeBranchId || 'cn1',
       branchName:
-        state.settings.branches?.find((b) => b.id === (state.settings.activeBranchId || 'cn1'))?.name ||
-        'Chi nhánh 1 (Trung tâm)',
-      staffName: state.settings.activeStaffName || 'Thu ngân 1',
+        state.settings.branches?.find(
+          (b) =>
+            b.id ===
+            (allowedBranchIds !== null
+              ? allowedBranchIds[0]
+              : state.settings.activeBranchId || 'cn1')
+        )?.name || 'Chi nhánh 1 (Trung tâm)',
+      staffName: membership?.fullName || state.settings.activeStaffName || 'Thu ngân 1',
       tableId: payload.tableId,
       tableName: payload.tableName,
       pax: payload.pax,
@@ -1242,16 +1329,35 @@ function PosApplication() {
           </button>
           <button
             type="button"
-            onClick={() => setSettingsOpen(true)}
-            className={`${
-              isMobileLayout ? 'p-2' : 'inline-flex items-center gap-1.5 px-2.5 py-2 text-[11.5px] font-bold'
-            } rounded-xl bg-white border border-[#E5E0D7] hover:border-[#D4AF37] text-[#1E1B18] transition-colors`}
-            aria-label="Cài đặt"
-            title="Cài đặt logo, tên quán & đổi mô hình"
+            onClick={() => setAuthModalOpen(true)}
+            className={`inline-flex items-center gap-1 ${
+              isMobileLayout ? 'px-2 py-1.5 text-[10.5px]' : 'px-2.5 py-2 text-[11.5px]'
+            } rounded-xl border font-medium transition-colors ${
+              membership
+                ? ROLE_META[membership.role].badgeCls
+                : 'bg-white text-[#1E1B18] border-[#E5E0D7] hover:border-[#D4AF37]'
+            }`}
+            title="Tài khoản OTP & Phân quyền chi nhánh"
           >
-            <Settings className="w-4 h-4" />
-            {!isMobileLayout && <span>Cài đặt</span>}
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <span className={isMobileLayout ? 'hidden sm:inline' : ''}>
+              {membership ? ROLE_META[membership.role].shortLabel : 'Đăng nhập'}
+            </span>
           </button>
+          {perms.canManageSettings && (
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className={`${
+                isMobileLayout ? 'p-2' : 'inline-flex items-center gap-1.5 px-2.5 py-2 text-[11.5px] font-bold'
+              } rounded-xl bg-white border border-[#E5E0D7] hover:border-[#D4AF37] text-[#1E1B18] transition-colors`}
+              aria-label="Cài đặt"
+              title="Cài đặt logo, tên quán & đổi mô hình"
+            >
+              <Settings className="w-4 h-4" />
+              {!isMobileLayout && <span>Cài đặt</span>}
+            </button>
+          )}
         </div>
       </header>
 
@@ -1269,6 +1375,8 @@ function PosApplication() {
             state={state}
             model={model}
             isMobileLayout={isMobileLayout}
+            canViewProfit={perms.canViewProfit}
+            allowedBranchIds={allowedBranchIds}
             onSwitchModel={(mId) => handleSelectModel(mId, false)}
             onOpenDeliveryPartners={() => setDeliveryPartnersOpen(true)}
           />
@@ -1279,6 +1387,7 @@ function PosApplication() {
             model={model}
             qrRequests={qrRequests}
             isMobileLayout={isMobileLayout}
+            canViewCost={perms.canViewCost}
             onSaveTableCart={handleSaveTableCart}
             onCompleteOrder={handleCompleteOrder}
             onAcceptQrRequest={handleAcceptQrRequest}
@@ -1322,6 +1431,8 @@ function PosApplication() {
             state={state}
             model={model}
             isMobileLayout={isMobileLayout}
+            canVoidOrder={perms.canVoidOrder}
+            allowedBranchIds={allowedBranchIds}
             onReprintOrder={setReceiptOrder}
             onVoidOrder={handleVoidOrder}
             onSaveBuffetClosing={handleSaveBuffetClosing}
@@ -1420,6 +1531,8 @@ function PosApplication() {
               storeName={state.settings.storeName}
               storeLogoUrl={state.settings.storeLogoUrl}
               lowStockCount={lowStockCount}
+              allowedTabs={perms.allowedTabs}
+              canManageSettings={perms.canManageSettings}
               isMobileLayout={true}
               isPcPreviewFrame={true}
               onOpenModelSwitcher={() => setModelModalOpen(true)}
@@ -1438,6 +1551,8 @@ function PosApplication() {
               storeName={state.settings.storeName}
               storeLogoUrl={state.settings.storeLogoUrl}
               lowStockCount={lowStockCount}
+              allowedTabs={perms.allowedTabs}
+              canManageSettings={perms.canManageSettings}
               isMobileLayout={false}
               isPcPreviewFrame={false}
               onOpenModelSwitcher={() => setModelModalOpen(true)}
@@ -1455,6 +1570,8 @@ function PosApplication() {
               storeName={state.settings.storeName}
               storeLogoUrl={state.settings.storeLogoUrl}
               lowStockCount={lowStockCount}
+              allowedTabs={perms.allowedTabs}
+              canManageSettings={perms.canManageSettings}
               isMobileLayout={true}
               isPcPreviewFrame={false}
               onOpenModelSwitcher={() => setModelModalOpen(true)}
@@ -1506,11 +1623,52 @@ function PosApplication() {
         model={model}
         onOpenModelSwitcher={() => setModelModalOpen(true)}
         onOpenDeliveryPartners={() => setDeliveryPartnersOpen(true)}
+        canManageAccounts={perms.canManageAccounts}
+        onOpenAccountsRoles={() =>
+          perms.canManageAccounts ? setAccountsModalOpen(true) : setAuthModalOpen(true)
+        }
         onSave={handleSaveSettings}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onResetDemo={handleResetDemo}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <AuthOtpModal
+        open={authModalOpen}
+        user={authUser}
+        membership={membership}
+        workspaceCode={activeWorkspaceCode}
+        allBranches={state.settings.branches || [{ id: 'cn1', name: 'Chi nhánh chính' }]}
+        authError={authError}
+        onVerified={(u) => {
+          setAuthUser(u);
+          showGlobalToast('Đăng nhập OTP thành công!');
+        }}
+        onSignOut={() => {
+          void signOutAuth().then(() => {
+            setAuthUser(null);
+            setMembership(null);
+            setAuthError(null);
+            showGlobalToast('Đã đăng xuất tài khoản.');
+          });
+        }}
+        onOpenAccountsRoles={() => setAccountsModalOpen(true)}
+        onClose={() => setAuthModalOpen(false)}
+      />
+
+      <AccountsRolesModal
+        open={accountsModalOpen}
+        workspaceCode={activeWorkspaceCode}
+        currentEmail={authUser?.email}
+        branches={state.settings.branches || [{ id: 'cn1', name: 'Chi nhánh chính' }]}
+        onSaveBranches={(branches) =>
+          updateState((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, branches },
+          }))
+        }
+        onClose={() => setAccountsModalOpen(false)}
       />
 
       <DeliveryPartnersModal

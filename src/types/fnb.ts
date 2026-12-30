@@ -47,6 +47,20 @@ export type PaymentMethod = 'cash' | 'vietqr' | 'card_ewallet';
 
 export type AppTab = 'overview' | 'pos' | 'inventory' | 'menu' | 'analytics';
 
+export type UserRole = 'admin' | 'manager' | 'staff';
+
+export interface UserMembership {
+  id: string;
+  workspaceCode: string;
+  userId?: string | null;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  branchIds: string[]; // ['all'] hoặc danh sách ID chi nhánh được phép truy cập
+  active: boolean;
+  createdAt?: string;
+}
+
 // Hạng vé Buffet tự chọn (ăn không giới hạn theo từng mức giá vé)
 export type BuffetTierId = 'standard' | 'premium' | 'vip';
 

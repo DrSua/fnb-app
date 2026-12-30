@@ -232,10 +232,12 @@ export function getSupabaseClient(configOverride?: SupabaseConfig | null): Supab
     return cachedClient;
   }
 
+  const hasBrowserStorage = typeof window !== 'undefined';
   cachedClient = createClient(cfg.url, cfg.anonKey, {
     auth: {
-      persistSession: false,
-      autoRefreshToken: false,
+      persistSession: hasBrowserStorage,
+      autoRefreshToken: hasBrowserStorage,
+      detectSessionInUrl: hasBrowserStorage,
     },
   });
   cachedClientKey = clientKey;

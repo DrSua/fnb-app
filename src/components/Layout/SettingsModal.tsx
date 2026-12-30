@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, ImagePlus, Link2, RefreshCw, RotateCcw, Save, Trash2, Upload, X } from 'lucide-react';
+import { Download, ImagePlus, Link2, RefreshCw, RotateCcw, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { BusinessModelMeta, StoreSettings } from '../../types/fnb';
 import { VIETNAM_BANKS } from '../../utils/vietqr';
 import { MoneyInput } from '../common/MoneyInput';
@@ -10,6 +10,8 @@ interface SettingsModalProps {
   model: BusinessModelMeta;
   onOpenModelSwitcher: () => void;
   onOpenDeliveryPartners: () => void;
+  canManageAccounts?: boolean;
+  onOpenAccountsRoles?: () => void;
   onSave: (settings: StoreSettings) => void;
   onExportJson: () => void;
   onImportJson: (jsonText: string) => void;
@@ -70,6 +72,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   model,
   onOpenModelSwitcher,
   onOpenDeliveryPartners,
+  canManageAccounts = false,
+  onOpenAccountsRoles,
   onSave,
   onExportJson,
   onImportJson,
@@ -240,6 +244,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Thiết lập
             </button>
           </div>
+
+          {/* Tài khoản & Phân quyền chi nhánh */}
+          {onOpenAccountsRoles && (
+            <div className="rounded-2xl border border-[#1F7A5A]/30 bg-[#E6F4EE]/60 p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-10 h-10 rounded-xl bg-[#1F7A5A] text-white flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[13px] font-semibold text-[#1E1B18]">
+                    Tài khoản &amp; Phân quyền chi nhánh
+                  </div>
+                  <div className="text-[11px] text-[#665E55]">
+                    {canManageAccounts
+                      ? 'Thêm Quản Trị, Quản Lý, Nhân Viên theo từng chi nhánh'
+                      : 'Đăng nhập OTP Quản Trị để phân quyền tài khoản'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAccountsRoles();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1F7A5A] hover:bg-[#176147] text-white text-[12px] font-medium shrink-0 transition-colors"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {canManageAccounts ? 'Quản lý' : 'Đăng nhập'}
+              </button>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2">
