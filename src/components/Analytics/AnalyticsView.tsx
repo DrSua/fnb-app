@@ -468,27 +468,74 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
         <div className="p-4 border-b border-[#EFECE6] flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-extrabold text-[15px] text-[#1E1B18]">Danh sách hóa đơn ({state.orders.length})</h3>
-          <div className="flex items-center gap-2">
-            <div className="relative">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 min-w-0 sm:w-56">
               <Search className="w-4 h-4 text-[#8C8276] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
                 placeholder="Tìm mã đơn, bàn, kênh..."
-                className="pl-9 pr-3 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] text-[12.5px]"
+                className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] text-[12.5px]"
               />
             </div>
             <button
               type="button"
               onClick={() => exportOrdersToCsv(state.orders, state.modelId)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E6F4EE] text-[#1F7A5A] text-[12px] font-bold hover:bg-[#d4ecdf]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E6F4EE] text-[#1F7A5A] text-[12px] font-bold hover:bg-[#d4ecdf] whitespace-nowrap shrink-0"
             >
               <Download className="w-4 h-4" /> Xuất Excel
             </button>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        {/* Danh sách thẻ dọc gọn trên điện thoại */}
+        <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
+          {filteredOrders.map((o) => (
+            <div key={o.id} className={`p-3 space-y-2 ${o.status === 'voided' ? 'opacity-60 bg-[#FAF8F5]' : ''}`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex items-center flex-wrap gap-1.5">
+                  <span className="font-bold font-mono-num text-[13px] text-[#1E1B18]">{o.orderCode}</span>
+                  <span className="text-[11px] text-[#8C8276]">{formatTime(o.createdAt)}</span>
+                  <span
+                    className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                      o.status === 'completed'
+                        ? 'bg-[#E6F4EE] text-[#1F7A5A]'
+                        : 'bg-[#FDEAEA] text-[#C93B3B]'
+                    }`}
+                  >
+                    {o.status === 'completed' ? 'Xong' : 'Đã hủy'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrder(o)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFECE6] text-[11px] font-bold whitespace-nowrap shrink-0"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Chi tiết
+                </button>
+              </div>
+              <div className="text-[11.5px] text-[#665E55]">
+                <span className="font-semibold text-[#1E1B18]">{o.channelName}</span>
+                {o.tableName && <span> • {o.tableName}</span>}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 bg-[#FAF8F5] rounded-xl px-2.5 py-1.5 text-[11px] border border-[#EFECE6] tabular-nums">
+                <div>
+                  <div className="text-[10px] text-[#8C8276]">Thực thu</div>
+                  <div className="font-bold text-[#1E1B18]">{formatVnd(o.finalTotal)}</div>
+                </div>
+                <div className="text-center border-x border-[#E5E0D7] px-1">
+                  <div className="text-[10px] text-[#8C8276]">Giá vốn</div>
+                  <div className="font-semibold text-[#665E55]">{formatVnd(o.totalCogs)}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] text-[#8C8276]">Lãi gộp</div>
+                  <div className="font-bold text-[#1F7A5A]">{formatVnd(o.netContribution)}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
           <table className="w-full text-left text-[13px]">
             <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
               <tr>

@@ -27,6 +27,14 @@ function isoMinutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60000).toISOString();
 }
 
+export const DEFAULT_BRANCHES = [
+  { id: 'cn1', name: 'CN1 Nguyễn Khuyến' },
+  { id: 'cn2', name: 'CN2 Ven Sông' },
+  { id: 'cn3', name: 'CN3 Thánh Tâm' },
+  { id: 'cn4', name: 'CN4 Sắp ra mắt' },
+  { id: 'cn5', name: 'CN5 Sắp ra mắt' },
+];
+
 export const DEFAULT_BUFFET_TIERS: BuffetTierConfig[] = [
   {
     id: 'standard',
@@ -907,10 +915,7 @@ export function createSeedStoreState(modelId: BusinessModelId, blank = false): S
     modelId,
     settings: {
       ...settings,
-      branches: settings.branches ?? [
-        { id: 'cn1', name: 'Chi nhánh 1 (Trung tâm)' },
-        { id: 'cn2', name: 'Chi nhánh 2 (Thảo Điền)' },
-      ],
+      branches: settings.branches ?? DEFAULT_BRANCHES,
       staffList: settings.staffList ?? ['Minh Anh', 'Hoàng Nam', 'Thu Hà'],
       activeBranchId: settings.activeBranchId ?? 'cn1',
       activeStaffName: settings.activeStaffName ?? 'Minh Anh',

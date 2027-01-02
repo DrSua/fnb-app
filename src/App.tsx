@@ -28,6 +28,7 @@ import {
   subscribeAuthState,
 } from './auth/authService';
 import { BUSINESS_MODEL_MAP } from './data/models';
+import { DEFAULT_BRANCHES } from './data/seedData';
 import {
   calcMovingAverageCost,
   calcOrderFinancials,
@@ -1649,7 +1650,7 @@ function PosApplication() {
         user={authUser}
         membership={membership}
         workspaceCode={activeWorkspaceCode}
-        allBranches={state.settings.branches || [{ id: 'cn1', name: 'Chi nhánh chính' }]}
+        allBranches={state.settings.branches?.length ? state.settings.branches : DEFAULT_BRANCHES}
         authError={authError}
         onVerified={(u) => {
           setAuthUser(u);
@@ -1671,7 +1672,7 @@ function PosApplication() {
         open={accountsModalOpen}
         workspaceCode={activeWorkspaceCode}
         currentEmail={authUser?.email}
-        branches={state.settings.branches || [{ id: 'cn1', name: 'Chi nhánh chính' }]}
+        branches={state.settings.branches?.length ? state.settings.branches : DEFAULT_BRANCHES}
         onSaveBranches={(branches) =>
           updateState((prev) => ({
             ...prev,

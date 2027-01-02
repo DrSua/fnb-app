@@ -316,7 +316,132 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             ))}
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Thẻ dọc gọn không cần kéo ngang trên điện thoại */}
+          <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
+            {filteredIngredients.map((ing) => {
+              const isLow = ing.currentStock <= ing.minStock;
+              const days = daysUntil(ing.expiryDate);
+              const isExpiring = days !== null && days <= 3;
+              const effectiveUnit = calcEffectiveUnitCost(ing);
+
+              return (
+                <div key={ing.id} className="p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-[13.5px] text-[#1E1B18] leading-snug flex flex-wrap items-center gap-1.5">
+                        <span>{ing.name}</span>
+                        {isBuffet && ing.buffetPool && ing.buffetPool !== 'addon_direct' && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#FCF5DE] border border-[#D4AF37]/40 text-[#9E7318] text-[9.5px] font-bold">
+                            {ing.buffetPool === 'pool_standard' ? 'Rổ 1' : ing.buffetPool === 'pool_premium' ? 'Rổ 2' : 'Rổ 3'}
+                          </span>
+                        )}
+                      </div>
+                      {(isLow || isExpiring) && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          {isLow && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#C93B3B] bg-[#FDEAEA] px-1.5 py-0.5 rounded-full">
+                              <AlertTriangle className="w-2.5 h-2.5" /> Dưới {formatNumber(ing.minStock, 0)} {ing.usageUnit}
+                            </span>
+                          )}
+                          {isExpiring && (
+                            <span className="text-[10px] font-bold bg-[#FEF4DF] text-[#9A6008] px-1.5 py-0.5 rounded-full">
+                              HSD {formatDateShort(ing.expiryDate)} ({days}n)
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-black text-[13px] tabular-nums text-[#1E1B18]">
+                        {formatDualStock(ing.currentStock, ing.usageUnit, ing.purchaseUnit, ing.conversionRate)}
+                      </div>
+                      <div className="text-[10.5px] text-[#8C8276]">{CATEGORY_LABELS[ing.category]}</div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5 bg-[#FAF8F5] rounded-xl px-2.5 py-1.5 text-[11px] border border-[#EFECE6]">
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-[#8C8276]">Giá vốn MAC</div>
+                      <div className="font-bold text-[#1E1B18] tabular-nums truncate">
+                        {formatVnd(ing.unitCost * ing.conversionRate)}/{ing.purchaseUnit}
+                      </div>
+                    </div>
+                    <div className="text-center border-x border-[#E5E0D7] px-1">
+                      <div className="text-[10px] text-[#8C8276]">Yield</div>
+                      <div className={`font-bold tabular-nums ${ing.yieldPercent < 95 ? 'text-[#9A6008]' : 'text-[#665E55]'}`}>
+                        {ing.yieldPercent}%
+                      </div>
+                    </div>
+                    <div className="text-right min-w-0">
+                      <div className="text-[10px] text-[#8C8276]">Sau sơ chế</div>
+                      <div className="font-bold text-[#1F7A5A] tabular-nums truncate">
+                        {formatNumber(effectiveUnit, 1)}đ/{ing.usageUnit}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[10.5px] text-[#8C8276] min-w-0 truncate">
+                      <span className="font-mono-num">{ing.sku}</span>
+                      {ing.barcode && (
+                        <>
+                          {' • '}
+                          <span className="font-mono-num text-[#1F7A5A]">{ing.barcode}</span>
+                        </>
+                      )}
+                      {ing.expiryDate && !isExpiring && (
+                        <>
+                          {' • HSD '}
+                          {formatDateShort(ing.expiryDate)}
+                        </>
+                      )}
+                    </div>
+                    <div className="inline-flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStockInTargetId(ing.id);
+                          setStockInOpen(true);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#E6F4EE] text-[#1F7A5A] text-[11px] font-bold whitespace-nowrap"
+                      >
+                        + Nhập
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLabelIngredient(ing)}
+                        className="p-1.5 rounded-lg bg-[#F7F5F0] text-[#665E55]"
+                        title="Xem & in tem QR dán thùng"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSpoilagePrompt(ing)}
+                        className="p-1.5 rounded-lg bg-[#F7F5F0] text-[#665E55]"
+                        title="Ghi nhận hủy / hao hụt"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditIng(ing);
+                          setIngModalOpen(true);
+                        }}
+                        className="p-1.5 rounded-lg bg-[#F7F5F0] text-[#665E55]"
+                        title="Chỉnh sửa"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
             <table className="w-full text-left text-[13px]">
               <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase tracking-wider border-b border-[#E5E0D7]">
                 <tr>
@@ -469,8 +594,26 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               Chưa có phiếu nhập mới trong phiên này. Bấm nút <strong>&ldquo;Nhập kho mới&rdquo;</strong> để thử nghiệm cập nhật giá vốn MAC trực tiếp.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-[13px]">
+            <>
+              <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
+                {stockInHistory.map((m) => (
+                  <div key={m.id} className="p-3 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-bold text-[13px] text-[#1E1B18] min-w-0 flex-1">{m.ingredientName}</span>
+                      <span className="font-extrabold text-[13px] text-[#1F7A5A] tabular-nums shrink-0">
+                        +{formatNumber(m.qtyChange, 0)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                      <span className="text-[#8C8276]">{formatDateTime(m.createdAt)}</span>
+                      <span className="font-bold text-[#1E1B18] tabular-nums">{formatVnd(m.totalValue)}</span>
+                    </div>
+                    {m.note && <div className="text-[11px] text-[#665E55] leading-snug">{m.note}</div>}
+                  </div>
+                ))}
+              </div>
+              <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
+                <table className="w-full text-left text-[13px]">
                 <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
                   <tr>
                     <th className="py-3 px-4">Thời gian</th>
@@ -495,6 +638,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       )}
@@ -554,7 +698,83 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             />
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Thẻ dọc kiểm kê trên điện thoại */}
+          <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
+            {state.ingredients.map((ing) => {
+              const res = stocktakePreview.items.find((r) => r.ingredientId === ing.id);
+              const pct = res?.variancePercent ?? 0;
+              const diffQty = res?.varianceQty ?? 0;
+              return (
+                <div key={ing.id} className="p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-[13px] text-[#1E1B18] flex flex-wrap items-center gap-1.5">
+                        <span>{ing.name}</span>
+                        {isBuffet && ing.buffetPool && ing.buffetPool !== 'addon_direct' && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#FCF5DE] border border-[#D4AF37]/40 text-[#9E7318] text-[9.5px] font-bold">
+                            {ing.buffetPool === 'pool_standard' ? 'Rổ 1' : ing.buffetPool === 'pool_premium' ? 'Rổ 2' : 'Rổ 3'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10.5px] text-[#8C8276]">
+                        {formatNumber(ing.unitCost, 1)}đ/{ing.usageUnit}
+                      </div>
+                    </div>
+                    <div className="shrink-0">
+                      {diffQty === 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#E6F4EE] text-[#1F7A5A]">
+                          Khớp
+                        </span>
+                      ) : pct <= 5 ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#FEF4DF] text-[#9A6008]">
+                          Lệch {formatPercent(pct)}
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#FDEAEA] text-[#C93B3B]">
+                          Cảnh báo {formatPercent(pct)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 bg-[#FAF8F5] rounded-xl px-2.5 py-2 border border-[#EFECE6]">
+                    <div className="text-[11.5px] text-[#665E55]">
+                      Lý thuyết: <strong className="text-[#1E1B18] tabular-nums">{formatNumber(ing.currentStock, 0)} {ing.usageUnit}</strong>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] font-semibold text-[#665E55]">Thực tế:</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={actualCounts[ing.id] ?? ''}
+                        onChange={(e) =>
+                          setActualCounts((prev) => ({ ...prev, [ing.id]: e.target.value }))
+                        }
+                        className="w-20 px-2 py-1 rounded-lg border border-[#E5E0D7] bg-white text-right font-bold text-[12.5px] tabular-nums"
+                      />
+                      <span className="text-[10.5px] text-[#665E55]">{ing.usageUnit}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11.5px] tabular-nums">
+                    <span className="text-[#665E55]">
+                      Lệch SL:{' '}
+                      <strong className={diffQty < 0 ? 'text-[#C93B3B]' : diffQty > 0 ? 'text-[#1F7A5A]' : 'text-[#8C8276]'}>
+                        {diffQty > 0 ? '+' : ''}{formatNumber(diffQty, 0)} {ing.usageUnit}
+                      </strong>
+                    </span>
+                    <span className="text-[#665E55]">
+                      Tiền:{' '}
+                      <strong className={(res?.varianceValue ?? 0) < 0 ? 'text-[#C93B3B]' : (res?.varianceValue ?? 0) > 0 ? 'text-[#1F7A5A]' : 'text-[#8C8276]'}>
+                        {(res?.varianceValue ?? 0) > 0 ? '+' : ''}{formatVnd(res?.varianceValue ?? 0)}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
             <table className="w-full text-left text-[13px]">
               <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
                 <tr>
@@ -675,7 +895,45 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {/* Tab 4: Lịch sử Xuất - Nhập */}
       {tab === 'history' && (
         <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
+            {state.stockMovements.slice(0, 60).map((m) => {
+              const badgeMap: Record<typeof m.type, { label: string; cls: string }> = {
+                stock_in: { label: 'Nhập kho', cls: 'bg-[#E6F4EE] text-[#1F7A5A]' },
+                tray_out: { label: 'Xuất quầy Buffet', cls: 'bg-[#FDEEE9] text-[#D95D39]' },
+                sale_deduct: { label: 'Xuất bán', cls: 'bg-[#EFECE6] text-[#1E1B18]' },
+                stocktake_adjust: { label: 'Cân bằng KK', cls: 'bg-[#FEF4DF] text-[#9A6008]' },
+                spoilage: { label: 'Hủy / Hao hụt', cls: 'bg-[#FDEAEA] text-[#C93B3B]' },
+                void_return: { label: 'Hoàn kho hủy đơn', cls: 'bg-[#E6F4EE] text-[#1F7A5A]' },
+              };
+              const badge = badgeMap[m.type];
+              return (
+                <div key={m.id} className="p-3 space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${badge.cls}`}>
+                        {badge.label}
+                      </span>
+                      <span className="font-bold text-[13px] text-[#1E1B18]">{m.ingredientName}</span>
+                    </div>
+                    <span className={`font-black text-[13px] tabular-nums shrink-0 ${m.qtyChange >= 0 ? 'text-[#1F7A5A]' : 'text-[#C93B3B]'}`}>
+                      {m.qtyChange >= 0 ? '+' : ''}{formatNumber(m.qtyChange, 1)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#665E55]">
+                    <span>{formatDateTime(m.createdAt)}</span>
+                    <span className="font-bold text-[#1E1B18] tabular-nums">{formatVnd(m.totalValue)}</span>
+                  </div>
+                  {(m.referenceCode || m.note) && (
+                    <div className="text-[11px] text-[#8C8276] leading-snug">
+                      {m.referenceCode ? `${m.referenceCode} • ` : ''}
+                      {m.note || '—'}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
             <table className="w-full text-left text-[13px]">
               <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
                 <tr>

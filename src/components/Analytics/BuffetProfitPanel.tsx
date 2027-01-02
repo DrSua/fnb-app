@@ -293,7 +293,48 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
           <h4 className="font-bold text-[14px] text-[#1E1B18] mb-2.5">
             1. Kết quả lãi/lỗ theo từng hạng vé
           </h4>
-          <div className="overflow-x-auto rounded-2xl border border-[#E5E0D7]">
+          {/* Thẻ dọc gọn trên điện thoại */}
+          <div className={isMobileLayout ? 'space-y-2' : 'md:hidden space-y-2'}>
+            {profit.tiers.map((row) => {
+              const statusCls =
+                row.status === 'healthy'
+                  ? 'bg-[#E6F4EE] text-[#1F7A5A]'
+                  : row.status === 'warning'
+                  ? 'bg-[#FEF4DF] text-[#9A6008]'
+                  : 'bg-[#FDEAEA] text-[#C93B3B]';
+              return (
+                <div key={row.tierId} className="rounded-2xl border border-[#E5E0D7] bg-white p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-[13.5px] text-[#1E1B18]">{row.tierName}</div>
+                      <div className="text-[11px] text-[#665E55] tabular-nums">
+                        <strong>{row.adultPax}</strong> NL / <strong>{row.childPax}</strong> TE ({row.equivalentPax} eq)
+                      </div>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 ${statusCls}`}>
+                      FC {formatPercent(row.foodCostPercent)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 bg-[#FAF8F5] rounded-xl px-2.5 py-1.5 text-[11px] border border-[#EFECE6] tabular-nums">
+                    <div>
+                      <div className="text-[10px] text-[#8C8276]">Doanh thu</div>
+                      <div className="font-bold text-[#1E1B18]">{formatVnd(row.ticketRevenue)}</div>
+                    </div>
+                    <div className="text-center border-x border-[#E5E0D7] px-1">
+                      <div className="text-[10px] text-[#8C8276]">Vốn / NL</div>
+                      <div className="font-bold text-[#D95D39]">{formatVnd(row.costPerAdultPax)}</div>
+                      <div className="text-[9.5px] text-[#8C8276]">Tổng {formatVnd(row.allocatedCost)}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-[#8C8276]">Lãi gộp</div>
+                      <div className="font-extrabold text-[#1F7A5A]">{formatVnd(row.grossProfit)}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto rounded-2xl border border-[#E5E0D7]'}>
             <table className="w-full text-left text-[12.5px]">
               <thead className="bg-[#FAF8F5] text-[#665E55] text-[11px] uppercase border-b border-[#E5E0D7]">
                 <tr>
@@ -429,7 +470,45 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
                       Tổng rổ: {formatVnd(poolTotal)}
                     </span>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
+                    {poolItems.map((ing) => {
+                      const issued = trayOutByIng.get(ing.id);
+                      const isLow = ing.currentStock <= ing.minStock;
+                      return (
+                        <div key={ing.id} className="p-3 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-[12.5px] text-[#1E1B18]">{ing.name}</div>
+                              {ing.barcode && (
+                                <div className="text-[10px] font-mono-num text-[#8C8276]">{ing.barcode}</div>
+                              )}
+                            </div>
+                            <div className={`text-right text-[11px] font-bold tabular-nums shrink-0 ${isLow ? 'text-[#C93B3B]' : 'text-[#1F7A5A]'}`}>
+                              Tồn {formatNumber(ing.currentStock, 1)} {ing.usageUnit}
+                              {isLow && <div className="text-[9.5px]">Sắp hết</div>}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5 bg-[#FAF8F5] rounded-xl px-2.5 py-1.5 text-[11px] border border-[#EFECE6] tabular-nums">
+                            <div>
+                              <div className="text-[9.5px] text-[#8C8276]">Đã xuất</div>
+                              <div className="font-bold text-[#1E1B18]">
+                                {issued ? `${formatNumber(issued.qty, 1)} ${ing.usageUnit}` : '—'}
+                              </div>
+                            </div>
+                            <div className="text-center border-x border-[#E5E0D7] px-1">
+                              <div className="text-[9.5px] text-[#8C8276]">Giá / đv</div>
+                              <div className="font-semibold text-[#665E55]">{formatVnd(ing.unitCost)}</div>
+                            </div>
+                            <div className="text-right">
+                              <div className="text-[9.5px] text-[#8C8276]">Chi phí</div>
+                              <div className="font-bold text-[#D95D39]">{issued ? formatVnd(issued.cost) : '0đ'}</div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
                     <table className="w-full text-left text-[12px]">
                       <thead className="text-[#8C8276] text-[10.5px] uppercase border-b border-[#F2EFE9]">
                         <tr>
@@ -541,7 +620,61 @@ export const BuffetProfitPanel: React.FC<BuffetProfitPanelProps> = ({
                         <span className="text-[11.5px] text-[#665E55]">{pool.subtitle}</span>
                       </div>
                     </div>
-                    <div className="overflow-x-auto">
+                    <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
+                      {poolItems.map((ing) => {
+                        const skipped = useQuickMode && ing.costingRule === 'allocated_overhead';
+                        const opening = ing.openingStock ?? ing.currentStock;
+                        const purchased = purchasedByIng.get(ing.id) ?? 0;
+                        const closing = numericCounts[ing.id] ?? ing.currentStock;
+                        const used = Math.max(0, opening + purchased - closing);
+                        const val = used * ing.unitCost;
+                        return (
+                          <div key={ing.id} className={`p-3 space-y-1.5 ${skipped ? 'opacity-55 bg-[#FAF8F5]' : ''}`}>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-bold text-[12.5px] text-[#1E1B18]">{ing.name}</div>
+                                {skipped && <div className="text-[10px] font-bold text-[#9A6008]">Đang tính khoán nhanh</div>}
+                              </div>
+                              <div className="font-bold text-[12.5px] text-[#D95D39] tabular-nums shrink-0">
+                                {skipped ? '—' : formatVnd(val)}
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5 bg-[#FAF8F5] rounded-xl px-2.5 py-1.5 text-[11px] border border-[#EFECE6] tabular-nums">
+                              <div>
+                                <div className="text-[9.5px] text-[#8C8276]">Đầu ca</div>
+                                <div className="font-semibold text-[#665E55]">{formatNumber(opening, 0)} {ing.usageUnit}</div>
+                              </div>
+                              <div className="text-center border-x border-[#E5E0D7] px-1">
+                                <div className="text-[9.5px] text-[#8C8276]">Nhập ca</div>
+                                <div className="font-bold text-[#1F7A5A]">+{formatNumber(purchased, 0)}</div>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-[9.5px] text-[#8C8276]">Thực xuất</div>
+                                <div className="font-bold text-[#1E1B18]">{skipped ? 'Khoán' : `${formatNumber(used, 0)} ${ing.usageUnit}`}</div>
+                              </div>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-[#665E55] font-semibold">Cân cuối ca:</span>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="any"
+                                  disabled={skipped}
+                                  value={closingDraft[ing.id] ?? ''}
+                                  onChange={(e) =>
+                                    setClosingDraft((prev) => ({ ...prev, [ing.id]: e.target.value }))
+                                  }
+                                  className="w-20 px-2 py-1 rounded-lg border border-[#E5E0D7] bg-white text-right font-bold tabular-nums disabled:bg-[#EFECE6]"
+                                />
+                                <span className="text-[10.5px] text-[#665E55]">{ing.usageUnit}</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
                       <table className="w-full text-left text-[12px]">
                         <thead className="text-[#8C8276] text-[10.5px] uppercase border-b border-[#F2EFE9]">
                           <tr>

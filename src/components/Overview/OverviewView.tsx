@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { BusinessModelId, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
 import { isBuffetServiceActive } from '../../engine/calculations';
+import { DEFAULT_BRANCHES } from '../../data/seedData';
 import { formatCompactVnd, formatVnd } from '../../utils/format';
 import { DonutChartCard, DonutSlice, HourlyLineChartCard, HourlyPoint } from './OverviewCharts';
 import { PlaybookView } from '../Playbook/PlaybookView';
@@ -29,7 +30,6 @@ interface OverviewViewProps {
   onOpenDeliveryPartners: () => void;
 }
 
-const HIDE_PROFIT_KEY = 'fnb_hide_overview_profit';
 const DISMISS_DELIVERY_GUIDE_KEY = 'fnb_dismiss_delivery_guide';
 const PALETTE = ['#D4AF37', '#14110E', '#1F7A5A', '#D95D39', '#2563EB', '#7B3458', '#C87F0E'];
 
@@ -80,13 +80,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [customFrom, setCustomFrom] = useState<string>(() => toDateInput(now));
   const [customTo, setCustomTo] = useState<string>(() => toDateInput(now));
   const [branchId, setBranchId] = useState<string>('all');
-  const [hideProfit, setHideProfit] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(HIDE_PROFIT_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [hideProfit, setHideProfit] = useState<boolean>(true);
   const [guideDismissed, setGuideDismissed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(DISMISS_DELIVERY_GUIDE_KEY) === '1';
@@ -108,22 +102,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const carouselRef = useRef<HTMLDivElement>(null);
 
   const toggleHideProfit = () => {
-    setHideProfit((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(HIDE_PROFIT_KEY, next ? '1' : '0');
-      } catch {
-        // Bỏ qua nếu trình duyệt chặn localStorage
-      }
-      return next;
-    });
+    setHideProfit((prev) => !prev);
   };
 
   const allBranches = useMemo(() => {
     if (state.settings.branches && state.settings.branches.length > 0) {
       return state.settings.branches;
     }
-    return [{ id: 'cn1', name: 'Chi nhánh chính' }];
+    return DEFAULT_BRANCHES;
   }, [state.settings.branches]);
 
   const branches = useMemo(() => {
@@ -541,8 +527,28 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
           </div>
 
-          {/* Cột phải: Lợi nhuận */}
-          <div className="pl-3 sm:pl-4 flex flex-col justify-between min-h-[126px]">
+          {/* Cột phải: Lợi nhuận (mặc định ẩn, bấm vào bất kỳ đâu trong ô để hiện/ẩn) */}
+          <div
+            onClick={canViewProfit ? toggleHideProfit : undefined}
+            role={canViewProfit ? 'button' : undefined}
+            tabIndex={canViewProfit ? 0 : undefined}
+            onKeyDown={
+              canViewProfit
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggleHideProfit();
+                    }
+                  }
+                : undefined
+            }
+            className={`pl-3 sm:pl-4 flex flex-col justify-between min-h-[126px] ${
+              canViewProfit ? 'cursor-pointer select-none active:opacity-85 transition-opacity' : ''
+            }`}
+            aria-label={
+              canViewProfit ? (hideProfit ? 'Bấm để hiện lợi nhuận' : 'Bấm để ẩn lợi nhuận') : undefined
+            }
+          >
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-medium text-[#14110E]/75 uppercase tracking-wider">
                 Lợi nhuận
@@ -550,7 +556,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {canViewProfit ? (
                 <button
                   type="button"
-                  onClick={toggleHideProfit}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleHideProfit();
+                  }}
                   className="p-1.5 rounded-xl bg-[#14110E]/10 hover:bg-[#14110E]/18 text-[#14110E] transition-colors"
                   title={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
                   aria-label={hideProfit ? 'Hiện lợi nhuận' : 'Ẩn lợi nhuận'}
@@ -575,11 +584,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {effectiveHideProfit ? '••••••' : formatCompactVnd(profit)}
               </div>
             </div>
-            <div className="inline-flex items-center text-[10.5px] sm:text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-1 rounded-xl w-fit max-w-full leading-snug">
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-medium tabular-nums bg-[#14110E]/10 px-2 py-1 rounded-xl w-fit max-w-full leading-snug">
               {!canViewProfit ? (
                 <span className="text-[#14110E]/70">Chỉ Quản Trị xem</span>
               ) : effectiveHideProfit ? (
-                <span className="text-[#14110E]/70">Tỷ suất: ••%</span>
+                <span className="text-[#14110E]/80">Tỷ suất: ••% • Bấm để hiện</span>
               ) : (
                 <span className={profitMargin >= 0 ? 'text-[#0F5132]' : 'text-[#991B1B]'}>
                   Lợi nhuận: {Math.round(profitMargin)}%

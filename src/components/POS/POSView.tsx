@@ -139,7 +139,7 @@ export const POSView: React.FC<POSViewProps> = ({
   const [channelId, setChannelId] = useState<string>(state.channels[0]?.id ?? 'dine_in');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Tất cả');
-  const [fullMenuOpen, setFullMenuOpen] = useState<boolean>(!hasTables);
+  const [fullMenuOpen, setFullMenuOpen] = useState<boolean>(false);
   const [pickingTableForSave, setPickingTableForSave] = useState<boolean>(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [pax, setPax] = useState<number>(hasTables ? 2 : 1);
@@ -183,7 +183,7 @@ export const POSView: React.FC<POSViewProps> = ({
     setDiscountAmount(0);
     setSelectedCategory('Tất cả');
     setSearch('');
-    setFullMenuOpen(!modelHasTables);
+    setFullMenuOpen(false);
     setPickingTableForSave(false);
     setLockedPrompt(null);
   }, [state.modelId]);
@@ -193,7 +193,6 @@ export const POSView: React.FC<POSViewProps> = ({
       setSelectedTableId(null);
       setPickingTableForSave(false);
     }
-    if (!hasTables) setFullMenuOpen(true);
   }, [hasTables, selectedTableId]);
 
   // Đăng ký xử lý nút Back / vuốt quay lại trong màn Bán Hàng (không bị thoát app!)
@@ -400,7 +399,6 @@ export const POSView: React.FC<POSViewProps> = ({
       const nextPax = Math.max(1, aPax + cPax);
       setSelectedTableId(tbl.id);
       setPickingTableForSave(false);
-      setFullMenuOpen(true);
       commitCart(merged, { tableId: tbl.id, paxVal: nextPax, aPax, cPax });
       showToast(`Đã lưu ${totalCartItems} món vào ${tbl.name}!`);
       return;
@@ -417,7 +415,6 @@ export const POSView: React.FC<POSViewProps> = ({
     setActiveBuffetTier(tbl.buffetTier ?? 'standard');
     setChannelId(tbl.channelId ?? 'dine_in');
     setDiscountAmount(0);
-    setFullMenuOpen(true);
   };
 
   // Áp dụng hoặc nâng hạng vé Buffet cho bàn đang chọn
@@ -1258,18 +1255,26 @@ export const POSView: React.FC<POSViewProps> = ({
           </div>
         )}
 
-        {/* 5. Toàn bộ thực đơn (mở rộng được, mỗi món có nút − / + hoạt động ngay trong bàn) */}
+        {/* 5. Toàn bộ thực đơn (mặc định thu gọn, bấm mũi tên hoặc gõ tìm kiếm để mở) */}
         <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
           <button
             type="button"
             onClick={() => setFullMenuOpen((v) => !v)}
-            className="w-full px-3.5 py-2.5 flex items-center justify-between text-[13px] font-black text-[#1E1B18] bg-[#FAF8F5]"
+            className="w-full px-3.5 py-2.5 flex items-center justify-between text-[13px] font-black text-[#1E1B18] bg-[#FAF8F5] hover:bg-[#F3EFE8] transition-colors"
+            aria-expanded={fullMenuOpen || search.trim().length > 0}
           >
             <span>Toàn bộ thực đơn ({filteredItems.length} món)</span>
-            {fullMenuOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#665E55]">
+              {fullMenuOpen || search.trim().length > 0 ? 'Thu gọn' : 'Mở xem'}
+              {fullMenuOpen || search.trim().length > 0 ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </span>
           </button>
 
-          {fullMenuOpen && (
+          {(fullMenuOpen || search.trim().length > 0) && (
             <div className="p-3 space-y-2.5">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 {categories.map((cat) => (

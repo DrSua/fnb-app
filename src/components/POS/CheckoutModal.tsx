@@ -52,7 +52,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   }, [open, financials.finalTotal, channel.orderType]);
 
   const qrUrl = useMemo(() => {
-    return buildVietQrUrl(settings, financials.finalTotal, `TT ${previewOrderCode}`);
+    return buildVietQrUrl(settings, financials.finalTotal, `TT ${previewOrderCode}`, 'qr_only');
   }, [settings, financials.finalTotal, previewOrderCode]);
 
   if (!open) return null;
@@ -186,16 +186,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           )}
 
           {method === 'vietqr' && (
-            <div className="flex flex-col items-center rounded-2xl border border-[#E5E0D7] bg-[#F7F5F0] p-4">
+            <div className="flex flex-col items-center rounded-2xl border border-[#E5E0D7] bg-[#F7F5F0] p-2.5 sm:p-3.5">
               {qrUrl && !qrFailed ? (
-                <img
-                  src={qrUrl}
-                  alt="Mã VietQR thanh toán"
-                  onError={() => setQrFailed(true)}
-                  className="w-52 h-52 object-contain rounded-xl bg-white p-2 border border-[#E5E0D7]"
-                />
+                <div className="w-full max-w-[330px] aspect-square rounded-xl bg-white p-2 border border-[#E5E0D7] shadow-sm flex items-center justify-center overflow-hidden">
+                  <img
+                    src={qrUrl}
+                    alt="Mã VietQR thanh toán"
+                    onError={() => setQrFailed(true)}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
               ) : (
-                <div className="w-52 h-40 rounded-xl bg-white border border-dashed border-[#C8C0B4] flex flex-col items-center justify-center p-4 text-center">
+                <div className="w-full max-w-[300px] h-44 rounded-xl bg-white border border-dashed border-[#C8C0B4] flex flex-col items-center justify-center p-4 text-center">
                   <QrCode className="w-12 h-12 text-[#1E1B18] mb-2" />
                   <div className="text-[12px] font-bold text-[#1E1B18]">Chế độ Offline VietQR</div>
                   <div className="text-[11px] text-[#665E55] mt-1">
@@ -203,9 +205,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </div>
                 </div>
               )}
-              <div className="mt-3 text-center text-[12px] space-y-0.5">
+              <div className="mt-2.5 text-center text-[12px] space-y-0.5">
                 <div className="font-bold text-[#1E1B18]">{settings.bankName}</div>
-                <div className="font-mono-num text-[#D95D39] font-bold">{settings.bankAccountNo}</div>
+                <div className="font-mono-num text-[14px] text-[#D95D39] font-bold">{settings.bankAccountNo}</div>
                 <div className="text-[#665E55]">{settings.bankAccountName} • ND: TT {previewOrderCode}</div>
               </div>
             </div>

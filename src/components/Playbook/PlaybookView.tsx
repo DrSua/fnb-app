@@ -533,7 +533,40 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ activeModel, isMobil
             Tách biệt rõ <strong>Buffet Viên Chiên 69K–79K (quét xuất bịch ra quầy)</strong>, <strong>Buffet Tự Chọn lớn 199K–399K (chốt cân cuối ca)</strong> và <strong>Lẩu / Nướng Set &amp; Combo</strong>.
           </p>
         </div>
-        <div className="overflow-x-auto">
+        <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
+          {BUSINESS_MODELS.map((m) => {
+            const isActive = m.id === activeModel.id;
+            return (
+              <div key={m.id} className={`p-3 space-y-1.5 ${isActive ? 'bg-[#FDEEE9]/60' : ''}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-[13px] text-[#1E1B18] flex items-center gap-1.5 min-w-0">
+                    <span className="text-lg shrink-0">{m.emoji}</span>
+                    <span className="truncate">{m.name}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSwitchModel(m.id)}
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'bg-[#D95D39] text-white'
+                        : 'bg-[#EFECE6] text-[#1E1B18]'
+                    }`}
+                  >
+                    {isActive ? 'Đang dùng' : 'Chuyển thử'}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                  <span className="font-semibold text-[#1E1B18] min-w-0 truncate">{m.costingBadge}</span>
+                  <span className="font-bold text-[#1F7A5A] tabular-nums whitespace-nowrap shrink-0">
+                    FC {m.benchmarkMin}%–{m.benchmarkMax}%
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#665E55] leading-snug">{m.costingSummary}</p>
+              </div>
+            );
+          })}
+        </div>
+        <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
           <table className="w-full text-left text-[12.5px]">
             <thead className="bg-[#FAF8F5] text-[#665E55] text-[11px] uppercase border-b border-[#E5E0D7]">
               <tr>

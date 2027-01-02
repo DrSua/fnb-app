@@ -21,12 +21,13 @@ export const VIETNAM_BANKS = [
 export function buildVietQrUrl(
   settings: StoreSettings,
   amount: number,
-  addInfo: string
+  addInfo: string,
+  template: 'compact2' | 'compact' | 'qr_only' = 'compact2'
 ): string | null {
   const cleanAcc = settings.bankAccountNo.replace(/\s+/g, '');
   if (!settings.bankBin || !cleanAcc) return null;
   const rounded = Math.max(0, Math.round(amount));
   const encodedInfo = encodeURIComponent(addInfo.slice(0, 50));
   const encodedName = encodeURIComponent(settings.bankAccountName);
-  return `https://img.vietqr.io/image/${settings.bankBin}-${cleanAcc}-compact2.png?amount=${rounded}&addInfo=${encodedInfo}&accountName=${encodedName}`;
+  return `https://img.vietqr.io/image/${settings.bankBin}-${cleanAcc}-${template}.png?amount=${rounded}&addInfo=${encodedInfo}&accountName=${encodedName}`;
 }
