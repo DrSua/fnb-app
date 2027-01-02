@@ -161,16 +161,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             key={item.id}
             type="button"
             onClick={() => onSelectTab(item.id)}
-            className={`relative flex-1 min-w-0 flex flex-col items-center gap-1 py-1 rounded-xl text-[11px] leading-tight transition-all ${
-              isActive ? 'text-[#F3CF6B] font-semibold' : 'text-[#B8AFA2] font-normal'
+            className={`relative flex-1 min-w-0 flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11.5px] leading-tight transition-all ${
+              isActive ? 'text-[#F3CF6B] font-bold' : 'text-[#C8C0B4] font-medium'
             }`}
           >
             <span
-              className={`px-3 py-1 rounded-2xl transition-colors ${
+              className={`px-3.5 py-1 rounded-2xl transition-colors ${
                 isActive ? 'bg-[#D95D39] text-white' : ''
               }`}
             >
-              <Icon className="w-[21px] h-[21px]" />
+              <Icon className="w-[22px] h-[22px]" />
             </span>
             <span className="whitespace-nowrap tracking-tight">{item.shortLabel}</span>
             {item.id === 'inventory' && lowStockCount > 0 && (

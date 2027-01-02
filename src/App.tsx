@@ -9,6 +9,7 @@ import {
   CartItem,
   DeliveryChannel,
   DeliveryPartnersSettings,
+  FinanceEntry,
   Ingredient,
   MenuItem,
   Order,
@@ -57,6 +58,8 @@ import {
 import { generateId } from './utils/format';
 import { Sidebar } from './components/Layout/Sidebar';
 import { OverviewView } from './components/Overview/OverviewView';
+import { AnalyticsSubTab } from './components/Analytics/AnalyticsView';
+import { PlaybookView } from './components/Playbook/PlaybookView';
 import { ModelOnboardingModal } from './components/Layout/ModelOnboardingModal';
 import { SettingsModal } from './components/Layout/SettingsModal';
 import { DeliveryPartnersModal } from './components/Layout/DeliveryPartnersModal';
@@ -166,7 +169,9 @@ function PosApplication() {
   const [activeTab, setActiveTab] = useState<AppTab>('overview');
   const [tabHistory, setTabHistory] = useState<AppTab[]>([]);
   const posBackHandlerRef = useRef<(() => boolean) | null>(null);
-  const [inventorySubTab, setInventorySubTab] = useState<'stock' | 'stock_in' | 'stocktake' | 'history' | undefined>(undefined);
+  const [inventorySubTab, setInventorySubTab] = useState<'stock' | 'stocktake' | 'history' | undefined>(undefined);
+  const [analyticsSubTab, setAnalyticsSubTab] = useState<AnalyticsSubTab | undefined>(undefined);
+  const [playbookOpen, setPlaybookOpen] = useState<boolean>(false);
   const [trayOutOpen, setTrayOutOpen] = useState<boolean>(false);
   const [buffetConfigOpen, setBuffetConfigOpen] = useState<boolean>(false);
   const [modelModalOpen, setModelModalOpen] = useState<boolean>(!initialActiveModel);
@@ -908,6 +913,27 @@ function PosApplication() {
     });
   };
 
+  const handleAddFinanceEntry = (entry: Omit<FinanceEntry, 'id' | 'createdAt'>) => {
+    const newEntry: FinanceEntry = {
+      ...entry,
+      id: generateId('fe'),
+      createdAt: new Date().toISOString(),
+    };
+    updateState((prev) => ({
+      ...prev,
+      financeEntries: [newEntry, ...(prev.financeEntries ?? [])],
+    }));
+    showGlobalToast(`Đã lưu khoản ${entry.type === 'income' ? 'thu' : 'chi'}!`);
+  };
+
+  const handleDeleteFinanceEntry = (id: string) => {
+    updateState((prev) => ({
+      ...prev,
+      financeEntries: (prev.financeEntries ?? []).filter((e) => e.id !== id),
+    }));
+    showGlobalToast('Đã xóa khoản thu/chi.');
+  };
+
   const handleSaveIngredient = (ingredient: Ingredient) => {
     updateState((prev) => {
       const exists = prev.ingredients.some((i) => i.id === ingredient.id);
@@ -1244,19 +1270,31 @@ function PosApplication() {
           <img
             src={state.settings.storeLogoUrl || './icon-192.png'}
             alt={state.settings.storeName}
-            className="w-9 h-9 rounded-xl ring-1 ring-[#D4AF37]/55 shadow-sm shrink-0 object-cover bg-[#14110E]"
+            className={`${isMobileLayout ? 'w-10 h-10' : 'w-9 h-9'} rounded-xl ring-1 ring-[#D4AF37]/55 shadow-sm shrink-0 object-cover bg-[#14110E]`}
           />
           <div className="min-w-0 flex-1">
-            <h1 className="font-semibold text-[15px] sm:text-[17px] leading-snug text-[#B28114] break-words">
+            <h1 className="font-bold text-[16px] sm:text-[18px] leading-snug text-[#B28114] break-words">
               {state.settings.storeName}
             </h1>
-            <div className="text-[11px] text-[#665E55] leading-tight">
-              {tabTitles[activeTab]}
+            <div className="flex items-center gap-1.5 text-[11px] text-[#665E55] leading-tight">
+              <span>{tabTitles[activeTab]}</span>
+              <span
+                className={`inline-block w-2 h-2 rounded-full shrink-0 ${
+                  cloudStatus === 'synced'
+                    ? 'bg-[#1F7A5A]'
+                    : cloudStatus === 'syncing' || cloudStatus === 'connecting'
+                    ? 'bg-[#D4AF37] animate-pulse'
+                    : cloudStatus === 'error'
+                    ? 'bg-[#C93B3B]'
+                    : 'bg-[#C8C0B4]'
+                }`}
+                title={cloudPillLabel}
+              />
             </div>
           </div>
         </div>
 
-        <div className={`flex items-center ${isMobileLayout ? 'gap-1' : 'gap-1.5'} shrink-0`}>
+        <div className={`flex items-center ${isMobileLayout ? 'gap-1.5' : 'gap-1.5'} shrink-0`}>
           {!isNarrowViewport && !isMobileLayout && (
             <>
               <button
@@ -1276,58 +1314,59 @@ function PosApplication() {
               </button>
             </>
           )}
-          <button
-            type="button"
-            onClick={handleUpdateButtonClick}
-            disabled={isApplyingUpdate}
-            className={`relative inline-flex items-center gap-1 ${
-              isMobileLayout ? 'p-2 text-[11px]' : 'px-2.5 py-2 text-[11.5px]'
-            } rounded-xl border font-bold transition-colors ${
-              hasUpdate
-                ? 'bg-[#14110E] text-[#F3CF6B] border-[#D4AF37]/60 shadow-sm hover:bg-[#2A2319]'
-                : 'bg-white text-[#665E55] border-[#E5E0D7] hover:border-[#D4AF37] hover:text-[#14110E]'
-            }`}
-            title={hasUpdate ? 'Có bản cập nhật mới — bấm để cập nhật ngay!' : 'Kiểm tra & cập nhật FnB App'}
-            aria-label={hasUpdate ? 'Có bản cập nhật mới' : 'Cập nhật ứng dụng'}
-          >
-            {isApplyingUpdate || isCheckingUpdate ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <ArrowUpCircle className="w-3.5 h-3.5" />
-            )}
-            {!isMobileLayout && <span>{hasUpdate ? 'Cập nhật mới' : 'Cập nhật'}</span>}
-            {hasUpdate && (
-              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F3CF6B] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D4AF37] ring-2 ring-[#F7F5F0]" />
-              </span>
-            )}
-          </button>
-          {!isPwaInstalled && (
+          {/* Trên điện thoại chỉ hiện nút ↑ khi thật sự có bản cập nhật mới; desktop luôn hiện */}
+          {(!isMobileLayout || hasUpdate) && (
+            <button
+              type="button"
+              onClick={handleUpdateButtonClick}
+              disabled={isApplyingUpdate}
+              className={`relative inline-flex items-center gap-1 ${
+                isMobileLayout ? 'p-2 text-[11px]' : 'px-2.5 py-2 text-[11.5px]'
+              } rounded-xl border font-bold transition-colors ${
+                hasUpdate
+                  ? 'bg-[#14110E] text-[#F3CF6B] border-[#D4AF37]/60 shadow-sm hover:bg-[#2A2319]'
+                  : 'bg-white text-[#665E55] border-[#E5E0D7] hover:border-[#D4AF37] hover:text-[#14110E]'
+              }`}
+              title={hasUpdate ? 'Có bản cập nhật mới — bấm để cập nhật ngay!' : 'Kiểm tra & cập nhật FnB App'}
+              aria-label={hasUpdate ? 'Có bản cập nhật mới' : 'Cập nhật ứng dụng'}
+            >
+              {isApplyingUpdate || isCheckingUpdate ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <ArrowUpCircle className="w-3.5 h-3.5" />
+              )}
+              {!isMobileLayout && <span>{hasUpdate ? 'Cập nhật mới' : 'Cập nhật'}</span>}
+              {hasUpdate && (
+                <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F3CF6B] opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D4AF37] ring-2 ring-[#F7F5F0]" />
+                </span>
+              )}
+            </button>
+          )}
+          {!isMobileLayout && !isPwaInstalled && (
             <button
               type="button"
               onClick={handleOpenInstallAction}
-              className={`inline-flex items-center gap-1 ${
-                isMobileLayout ? 'p-2 text-[11px]' : 'px-2.5 py-2 text-[11.5px]'
-              } rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white font-bold transition-colors`}
+              className="inline-flex items-center gap-1 px-2.5 py-2 text-[11.5px] rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white font-bold transition-colors"
               title="Cài đặt FnB App lên màn hình chính"
               aria-label="Cài App"
             >
               <Download className="w-3.5 h-3.5" />
-              {!isMobileLayout && <span>Cài App</span>}
+              <span>Cài App</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setCloudModalOpen(true)}
-            className={`inline-flex items-center gap-1 ${
-              isMobileLayout ? 'px-2 py-1.5 text-[11px]' : 'px-2.5 py-2 text-[11.5px]'
-            } rounded-xl border font-bold transition-colors ${cloudPillCls}`}
-            title="Đồng bộ Cloud Supabase"
-          >
-            {renderCloudIcon('w-3.5 h-3.5')}
-            <span className={isMobileLayout ? 'hidden sm:inline' : ''}>{cloudPillLabel}</span>
-          </button>
+          {!isMobileLayout && (
+            <button
+              type="button"
+              onClick={() => setCloudModalOpen(true)}
+              className={`inline-flex items-center gap-1 px-2.5 py-2 text-[11.5px] rounded-xl border font-bold transition-colors ${cloudPillCls}`}
+              title="Đồng bộ Cloud Supabase"
+            >
+              {renderCloudIcon('w-3.5 h-3.5')}
+              <span>{cloudPillLabel}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
@@ -1390,6 +1429,11 @@ function PosApplication() {
             allowedBranchIds={allowedBranchIds}
             onSwitchModel={(mId) => handleSelectModel(mId, false)}
             onOpenDeliveryPartners={() => setDeliveryPartnersOpen(true)}
+            onOpenFinanceReport={() => {
+              setAnalyticsSubTab('finance');
+              navigateToTab('analytics');
+            }}
+            onOpenPlaybook={() => setPlaybookOpen(true)}
           />
         )}
         {activeTab === 'pos' && (
@@ -1441,11 +1485,15 @@ function PosApplication() {
           <AnalyticsView
             state={state}
             model={model}
+            initialSubTab={analyticsSubTab}
             isMobileLayout={isMobileLayout}
+            canViewProfit={perms.canViewProfit}
             canVoidOrder={perms.canVoidOrder}
             allowedBranchIds={allowedBranchIds}
             onReprintOrder={setReceiptOrder}
             onVoidOrder={handleVoidOrder}
+            onAddFinanceEntry={handleAddFinanceEntry}
+            onDeleteFinanceEntry={handleDeleteFinanceEntry}
             onSaveBuffetClosing={handleSaveBuffetClosing}
             onChangeBuffetCostingMode={handleChangeBuffetCostingMode}
             onOpenTrayOut={() => setTrayOutOpen(true)}
@@ -1638,12 +1686,54 @@ function PosApplication() {
         onOpenAccountsRoles={() =>
           perms.canManageAccounts ? setAccountsModalOpen(true) : setAuthModalOpen(true)
         }
+        onOpenCloudSync={() => setCloudModalOpen(true)}
+        onOpenPlaybook={() => setPlaybookOpen(true)}
+        onCheckUpdate={handleUpdateButtonClick}
+        onInstallApp={handleOpenInstallAction}
+        isPwaInstalled={isPwaInstalled}
+        hasUpdate={hasUpdate}
+        cloudLabel={cloudPillLabel}
         onSave={handleSaveSettings}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onResetDemo={handleResetDemo}
         onClose={() => setSettingsOpen(false)}
       />
+
+      {playbookOpen && (
+        <div className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
+          <div className="bg-[#F7F5F0] w-full max-w-4xl max-h-[92vh] rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto flex flex-col">
+            <div className="px-4 py-3 bg-[#14110E] text-white flex items-center justify-between gap-2 shrink-0">
+              <div className="min-w-0">
+                <h2 className="font-black text-[15.5px] text-[#F3CF6B] truncate">
+                  Cẩm nang vận hành &amp; Máy tính điểm hòa vốn
+                </h2>
+                <p className="text-[11px] text-[#C8C0B4] truncate">
+                  So sánh 10 mô hình F&amp;B &amp; dự phóng lợi nhuận
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPlaybookOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-white/10 text-white shrink-0"
+                aria-label="Đóng cẩm nang"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-3 sm:p-5 overflow-y-auto flex-1">
+              <PlaybookView
+                activeModel={model}
+                isMobileLayout={isMobileLayout}
+                onSwitchModel={(mId) => {
+                  handleSelectModel(mId, false);
+                  setPlaybookOpen(false);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       <AuthOtpModal
         open={authModalOpen}

@@ -361,6 +361,29 @@ export interface StoreSettings {
   showTableMap?: boolean; // Bật/tắt hiển thị sơ đồ bàn ở màn Bán Hàng
 }
 
+export type FinanceEntryType = 'income' | 'expense';
+
+export type FinanceCategoryId =
+  | 'sales_other'
+  | 'ingredient'
+  | 'salary'
+  | 'rent'
+  | 'utilities'
+  | 'marketing_fee'
+  | 'other_expense';
+
+export interface FinanceEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  type: FinanceEntryType;
+  category: FinanceCategoryId;
+  title: string;
+  amount: number;
+  branchId?: string;
+  note?: string;
+  createdAt: string;
+}
+
 export interface StoreState {
   modelId: BusinessModelId;
   settings: StoreSettings;
@@ -371,6 +394,7 @@ export interface StoreState {
   orders: Order[];
   stockMovements: StockMovement[];
   stocktakes: StocktakeRecord[];
+  financeEntries?: FinanceEntry[];
   nextQueueNumber: number;
   // Cấu hình & dữ liệu gói dịch vụ Combo Buffet (bật được ở MỌI mô hình kinh doanh)
   buffetService?: BuffetServiceConfig;

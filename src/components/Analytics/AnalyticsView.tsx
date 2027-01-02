@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Download, Eye, Link2, Search, Sparkles, TrendingUp } from 'lucide-react';
-import { BuffetCostingMode, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
+import { BuffetCostingMode, BusinessModelMeta, FinanceEntry, Order, StoreState } from '../../types/fnb';
 import { calcMenuEngineering, isBuffetServiceActive, MenuQuadrant } from '../../engine/calculations';
 import {
   formatCompactVnd,
@@ -13,15 +13,22 @@ import { exportOrdersToCsv } from '../../storage/repository';
 import { OrderDetailModal } from './OrderDetailModal';
 import { BuffetProfitPanel } from './BuffetProfitPanel';
 import { BuffetTurnReportCard } from './BuffetTurnReportCard';
+import { FinanceReportPanel } from './FinanceReportPanel';
+
+export type AnalyticsSubTab = 'finance' | 'sales' | 'orders';
 
 interface AnalyticsViewProps {
   state: StoreState;
   model: BusinessModelMeta;
+  initialSubTab?: AnalyticsSubTab;
   isMobileLayout?: boolean;
+  canViewProfit?: boolean;
   canVoidOrder?: boolean;
   allowedBranchIds?: string[] | null;
   onReprintOrder: (order: Order) => void;
   onVoidOrder: (orderId: string) => void;
+  onAddFinanceEntry: (entry: Omit<FinanceEntry, 'id' | 'createdAt'>) => void;
+  onDeleteFinanceEntry: (id: string) => void;
   onSaveBuffetClosing: (
     closingCounts: Record<string, number>,
     useQuickPoolB: boolean,
@@ -44,11 +51,15 @@ const QUADRANT_META: Record<MenuQuadrant, { label: string; desc: string; cls: st
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   state,
   model,
+  initialSubTab,
   isMobileLayout = false,
+  canViewProfit = true,
   canVoidOrder = true,
   allowedBranchIds = null,
   onReprintOrder,
   onVoidOrder,
+  onAddFinanceEntry,
+  onDeleteFinanceEntry,
   onSaveBuffetClosing,
   onChangeBuffetCostingMode,
   onOpenTrayOut,
@@ -56,6 +67,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   onOpenDeliveryPartners,
   onGoToStocktake,
 }) => {
+  const [subTab, setSubTab] = useState<AnalyticsSubTab>(initialSubTab ?? 'finance');
+  React.useEffect(() => {
+    if (initialSubTab) setSubTab(initialSubTab);
+  }, [initialSubTab]);
   const [orderSearch, setOrderSearch] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
@@ -144,8 +159,46 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   const benchMaxPos = (model.benchmarkMax / 60) * 100;
 
   return (
-    <div className="space-y-4">
-      {/* Bảng tính lợi nhuận riêng cho Combo Buffet (hiện ở MỌI mô hình khi bật Combo Buffet) */}
+    <div className="space-y-3.5">
+      {/* Thanh chuyển 3 ngăn Báo Cáo gọn gàng (hết cuộn dài) */}
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-1.5 grid grid-cols-3 gap-1 shadow-sm">
+        {(
+          [
+            { id: 'finance', label: 'Tài Chính' },
+            { id: 'sales', label: 'Bán Hàng' },
+            { id: 'orders', label: `Hóa Đơn (${scopedOrders.length})` },
+          ] as { id: AnalyticsSubTab; label: string }[]
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSubTab(t.id)}
+            className={`py-2 px-1.5 rounded-xl text-[12.5px] font-bold transition-colors whitespace-nowrap truncate ${
+              subTab === t.id
+                ? 'bg-[#14110E] text-[#F3CF6B]'
+                : 'text-[#665E55] hover:text-[#1E1B18]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Ngăn 1: Bộ Báo Cáo Tài Chính Chuẩn (mặc định) */}
+      {subTab === 'finance' && (
+        <FinanceReportPanel
+          state={state}
+          canViewProfit={canViewProfit}
+          allowedBranchIds={allowedBranchIds}
+          onAddEntry={onAddFinanceEntry}
+          onDeleteEntry={onDeleteFinanceEntry}
+        />
+      )}
+
+      {/* Ngăn 2: Bán Hàng, Lượt Buffet & Đối soát sàn */}
+      {subTab === 'sales' && (
+        <>
+          {/* Bảng tính lợi nhuận riêng cho Combo Buffet (hiện ở MỌI mô hình khi bật Combo Buffet) */}
       {isBuffetServiceActive(state) ? (
         <>
           <BuffetTurnReportCard orders={scopedOrders} isMobileLayout={isMobileLayout} />
@@ -463,8 +516,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           })}
         </div>
       </div>
+        </>
+      )}
 
-      {/* Danh sách hóa đơn */}
+      {/* Ngăn 3: Danh sách hóa đơn */}
+      {subTab === 'orders' && (
       <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
         <div className="p-4 border-b border-[#EFECE6] flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-extrabold text-[15px] text-[#1E1B18]">Danh sách hóa đơn ({state.orders.length})</h3>
@@ -589,6 +645,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </table>
         </div>
       </div>
+      )}
 
       <OrderDetailModal
         order={selectedOrder}

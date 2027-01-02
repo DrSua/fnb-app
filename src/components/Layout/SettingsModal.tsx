@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, ImagePlus, Link2, RefreshCw, RotateCcw, Save, Trash2, Upload, UserCircle, X } from 'lucide-react';
+import { ArrowUpCircle, BookOpen, Cloud, Download, ImagePlus, Link2, RefreshCw, RotateCcw, Save, Trash2, Upload, UserCircle, X } from 'lucide-react';
 import { BusinessModelMeta, StoreSettings } from '../../types/fnb';
 import { VIETNAM_BANKS } from '../../utils/vietqr';
 import { MoneyInput } from '../common/MoneyInput';
@@ -12,6 +12,13 @@ interface SettingsModalProps {
   onOpenDeliveryPartners: () => void;
   canManageAccounts?: boolean;
   onOpenAccountsRoles?: () => void;
+  onOpenCloudSync?: () => void;
+  onOpenPlaybook?: () => void;
+  onCheckUpdate?: () => void;
+  onInstallApp?: () => void;
+  isPwaInstalled?: boolean;
+  hasUpdate?: boolean;
+  cloudLabel?: string;
   onSave: (settings: StoreSettings) => void;
   onExportJson: () => void;
   onImportJson: (jsonText: string) => void;
@@ -74,6 +81,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenDeliveryPartners,
   canManageAccounts = false,
   onOpenAccountsRoles,
+  onOpenCloudSync,
+  onOpenPlaybook,
+  onCheckUpdate,
+  onInstallApp,
+  isPwaInstalled = true,
+  hasUpdate = false,
+  cloudLabel,
   onSave,
   onExportJson,
   onImportJson,
@@ -244,6 +258,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Thiết lập
             </button>
           </div>
+
+          {/* Lối tắt tiện ích (gom từ thanh tiêu đề trên cùng cho gọn) */}
+          {(onOpenCloudSync || onCheckUpdate || onOpenPlaybook || (!isPwaInstalled && onInstallApp)) && (
+            <div className="grid grid-cols-2 gap-2">
+              {onOpenCloudSync && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenCloudSync();
+                  }}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E5E0D7] text-[12px] font-bold text-[#1E1B18] hover:border-[#D4AF37] text-left"
+                >
+                  <Cloud className="w-4 h-4 text-[#1F7A5A] shrink-0" />
+                  <span className="truncate">{cloudLabel || 'Đồng bộ Cloud'}</span>
+                </button>
+              )}
+              {onCheckUpdate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onCheckUpdate();
+                  }}
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-[12px] font-bold text-left ${
+                    hasUpdate
+                      ? 'bg-[#14110E] text-[#F3CF6B] border-[#D4AF37]/60'
+                      : 'bg-[#FAF8F5] text-[#1E1B18] border-[#E5E0D7] hover:border-[#D4AF37]'
+                  }`}
+                >
+                  <ArrowUpCircle className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{hasUpdate ? 'Cập nhật mới!' : 'Kiểm tra cập nhật'}</span>
+                </button>
+              )}
+              {onOpenPlaybook && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenPlaybook();
+                  }}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E5E0D7] text-[12px] font-bold text-[#1E1B18] hover:border-[#D4AF37] text-left"
+                >
+                  <BookOpen className="w-4 h-4 text-[#D95D39] shrink-0" />
+                  <span className="truncate">Cẩm nang &amp; Hòa vốn</span>
+                </button>
+              )}
+              {!isPwaInstalled && onInstallApp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onInstallApp();
+                  }}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#D95D39] text-white text-[12px] font-bold text-left"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Cài App lên ĐT</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Tài khoản & Phân quyền chi nhánh */}
           {onOpenAccountsRoles && (

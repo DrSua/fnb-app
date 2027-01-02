@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
   Building2,
   Calendar,
@@ -9,14 +10,13 @@ import {
   Lock,
   TrendingDown,
   TrendingUp,
-  X,
 } from 'lucide-react';
 import { BusinessModelId, BusinessModelMeta, Order, StoreState } from '../../types/fnb';
 import { isBuffetServiceActive } from '../../engine/calculations';
+import { calcMonthlyFinanceSummary } from '../../engine/finance';
 import { DEFAULT_BRANCHES } from '../../data/seedData';
 import { formatCompactVnd, formatVnd } from '../../utils/format';
 import { DonutChartCard, DonutSlice, HourlyLineChartCard, HourlyPoint } from './OverviewCharts';
-import { PlaybookView } from '../Playbook/PlaybookView';
 
 type DatePreset = 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
 
@@ -28,9 +28,10 @@ interface OverviewViewProps {
   allowedBranchIds?: string[] | null;
   onSwitchModel: (modelId: BusinessModelId) => void;
   onOpenDeliveryPartners: () => void;
+  onOpenFinanceReport: () => void;
+  onOpenPlaybook: () => void;
 }
 
-const DISMISS_DELIVERY_GUIDE_KEY = 'fnb_dismiss_delivery_guide';
 const PALETTE = ['#D4AF37', '#14110E', '#1F7A5A', '#D95D39', '#2563EB', '#7B3458', '#C87F0E'];
 
 function startOfDay(d: Date): Date {
@@ -68,12 +69,12 @@ function formatDayShort(d: Date): string {
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
   state,
-  model,
   isMobileLayout = false,
   canViewProfit = true,
   allowedBranchIds = null,
-  onSwitchModel,
   onOpenDeliveryPartners,
+  onOpenFinanceReport,
+  onOpenPlaybook,
 }) => {
   const now = new Date();
   const [datePreset, setDatePreset] = useState<DatePreset>('today');
@@ -81,25 +82,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [customTo, setCustomTo] = useState<string>(() => toDateInput(now));
   const [branchId, setBranchId] = useState<string>('all');
   const [hideProfit, setHideProfit] = useState<boolean>(true);
-  const [guideDismissed, setGuideDismissed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(DISMISS_DELIVERY_GUIDE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  const dismissGuide = () => {
-    setGuideDismissed(true);
-    try {
-      localStorage.setItem(DISMISS_DELIVERY_GUIDE_KEY, '1');
-    } catch {
-      // Bỏ qua nếu bị chặn
-    }
-  };
   const [dailyMetric, setDailyMetric] = useState<'revenue' | 'orders' | 'tickets'>('revenue');
   const [activeSlide, setActiveSlide] = useState<number>(0);
   const carouselRef = useRef<HTMLDivElement>(null);
+
+  const monthFinance = useMemo(
+    () =>
+      calcMonthlyFinanceSummary(state, {
+        year: now.getFullYear(),
+        month: now.getMonth() + 1,
+        branchId,
+        allowedBranchIds,
+      }),
+    [state, branchId, allowedBranchIds]
+  );
 
   const toggleHideProfit = () => {
     setHideProfit((prev) => !prev);
@@ -122,12 +118,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     allowedBranchIds !== null && branchId === 'all' && branches.length === 1
       ? branches[0].id
       : branchId;
-
-  const branchNameMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const b of branches) map.set(b.id, b.name);
-    return map;
-  }, [branches]);
 
   const isBuffetActive = isBuffetServiceActive(state);
 
@@ -268,26 +258,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       }));
   }, [currentOrders, dailyMetric]);
 
-  // 2. Biểu đồ tròn doanh thu theo chi nhánh
-  const branchSlices: DonutSlice[] = useMemo(() => {
-    const bucket = new Map<string, { label: string; revenue: number; orders: number }>();
-    for (const o of currentOrders) {
-      const bid = o.branchId || 'cn1';
-      const label = o.branchName || branchNameMap.get(bid) || 'Chi nhánh chính';
-      const prev = bucket.get(bid) ?? { label, revenue: 0, orders: 0 };
-      prev.revenue += o.finalTotal;
-      prev.orders += 1;
-      bucket.set(bid, prev);
-    }
-    return Array.from(bucket.entries()).map(([id, v], i) => ({
-      id,
-      label: v.label,
-      value: v.revenue,
-      subLabel: `${v.orders} đơn`,
-      color: PALETTE[i % PALETTE.length],
-    }));
-  }, [currentOrders, branchNameMap]);
-
   // 3. Biểu đồ đường doanh thu / số đơn theo giờ (08h -> 22h)
   const hourlyPoints: HourlyPoint[] = useMemo(() => {
     const pts: HourlyPoint[] = [];
@@ -306,54 +276,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     return pts;
   }, [currentOrders]);
 
-  // 4. Báo cáo doanh thu theo nhân viên
-  const staffSlices: DonutSlice[] = useMemo(() => {
-    const bucket = new Map<string, { revenue: number; orders: number }>();
-    for (const o of currentOrders) {
-      const name = o.staffName || 'Thu ngân 1';
-      const prev = bucket.get(name) ?? { revenue: 0, orders: 0 };
-      prev.revenue += o.finalTotal;
-      prev.orders += 1;
-      bucket.set(name, prev);
-    }
-    return Array.from(bucket.entries())
-      .sort((a, b) => b[1].revenue - a[1].revenue)
-      .map(([name, v], i) => ({
-        id: name,
-        label: name,
-        value: v.revenue,
-        subLabel: `${v.orders} đơn`,
-        color: PALETTE[i % PALETTE.length],
-      }));
-  }, [currentOrders]);
-
-  // 5. Biểu đồ tròn doanh thu theo ngành hàng
-  const categorySlices: DonutSlice[] = useMemo(() => {
-    const menuCatMap = new Map<string, string>();
-    for (const m of state.menuItems) menuCatMap.set(m.id, m.category);
-
-    const bucket = new Map<string, { revenue: number; qty: number }>();
-    for (const o of currentOrders) {
-      for (const item of o.items) {
-        const cat = menuCatMap.get(item.menuItemId) || (item.isBuffetPackage ? 'Combo Buffet' : 'Món khác');
-        const prev = bucket.get(cat) ?? { revenue: 0, qty: 0 };
-        prev.revenue += item.unitPrice * item.quantity;
-        prev.qty += item.quantity;
-        bucket.set(cat, prev);
-      }
-    }
-    return Array.from(bucket.entries())
-      .sort((a, b) => b[1].revenue - a[1].revenue)
-      .map(([cat, v], i) => ({
-        id: cat,
-        label: cat,
-        value: v.revenue,
-        subLabel: `${v.qty} món/vé`,
-        color: PALETTE[i % PALETTE.length],
-      }));
-  }, [currentOrders, state.menuItems]);
-
-  // 6. Biểu đồ tròn hình thức thanh toán (Chuyển khoản, Tiền mặt, Cà thẻ)
+  // 4. Biểu đồ tròn hình thức thanh toán (Chuyển khoản, Tiền mặt, Cà thẻ)
   const paymentSlices: DonutSlice[] = useMemo(() => {
     const bucket = {
       vietqr: { rev: 0, orders: 0 },
@@ -599,47 +522,55 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       </div>
 
-      {/* Hướng dẫn nhanh liên kết ShopeeFood & GrabFood khi mới vào app */}
-      {!guideDismissed && (
-        <div className="rounded-2xl bg-white border border-[#D4AF37]/45 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-sm">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-[#14110E] text-[#F3CF6B] flex items-center justify-center shrink-0">
-              <Link2 className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-[12.5px] font-semibold text-[#1E1B18] leading-snug">
-                Liên kết ShopeeFood &amp; GrabFood
-              </div>
-              <div className="text-[11px] text-[#665E55] leading-snug">
-                Cài phí sàn, mở nhanh app đối tác &amp; đối soát tiền thực nhận (0đ).
-              </div>
+      {/* Tóm tắt Tài chính tháng này (bấm nhảy thẳng sang Báo cáo → Tài chính) */}
+      <button
+        type="button"
+        onClick={onOpenFinanceReport}
+        className="w-full text-left rounded-2xl bg-white border border-[#E5E0D7] hover:border-[#D4AF37] p-3.5 shadow-sm transition-colors space-y-2"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[13px] font-black text-[#1E1B18]">
+            Tài chính tháng {String(now.getMonth() + 1).padStart(2, '0')}/{now.getFullYear()}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#9E7318]">
+            Chi tiết &amp; biểu đồ <ArrowRight className="w-3.5 h-3.5" />
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 tabular-nums">
+          <div className="bg-[#E6F4EE]/70 rounded-xl px-2.5 py-2">
+            <div className="text-[10px] font-semibold text-[#1F7A5A]">Tổng thu</div>
+            <div className="text-[14px] font-black text-[#1F7A5A] truncate">
+              {formatCompactVnd(monthFinance.totalIncome)}
             </div>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenDeliveryPartners}
-              className="px-2.5 py-1.5 rounded-xl bg-[#14110E] text-[#F3CF6B] text-[11px] font-medium whitespace-nowrap"
+          <div className="bg-[#FDEEE9]/80 rounded-xl px-2.5 py-2">
+            <div className="text-[10px] font-semibold text-[#BF4A27]">Tổng chi</div>
+            <div className="text-[14px] font-black text-[#D95D39] truncate">
+              {formatCompactVnd(monthFinance.totalExpense)}
+            </div>
+          </div>
+          <div className="bg-[#FAF8F5] border border-[#EFECE6] rounded-xl px-2.5 py-2">
+            <div className="text-[10px] font-semibold text-[#665E55]">Lãi ròng</div>
+            <div
+              className={`text-[14px] font-black truncate ${
+                effectiveHideProfit
+                  ? 'text-[#8C8276]'
+                  : monthFinance.netProfit >= 0
+                  ? 'text-[#1E1B18]'
+                  : 'text-[#C93B3B]'
+              }`}
             >
-              Hướng dẫn
-            </button>
-            <button
-              type="button"
-              onClick={dismissGuide}
-              className="p-1 rounded-lg text-[#8C8276] hover:bg-[#F7F5F0]"
-              aria-label="Ẩn gợi ý liên kết"
-            >
-              <X className="w-4 h-4" />
-            </button>
+              {effectiveHideProfit ? '••••' : formatCompactVnd(monthFinance.netProfit)}
+            </div>
           </div>
         </div>
-      )}
+      </button>
 
-      {/* 3. Dải 7 biểu đồ vuốt ngang */}
+      {/* 3. Dải 4 biểu đồ cốt lõi vuốt ngang */}
       <div className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <h2 className="text-[14px] font-black text-[#1E1B18]">Báo cáo trực quan</h2>
-          <span className="text-[11px] font-semibold text-[#8C8276]">Vuốt ngang để xem 7 biểu đồ →</span>
+          <span className="text-[11px] font-semibold text-[#8C8276]">Vuốt ngang xem 4 biểu đồ →</span>
         </div>
 
         <div
@@ -728,45 +659,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             />
           </div>
 
-          {/* Biểu đồ 2: Doanh thu theo chi nhánh */}
-          <div className={cardWidthClass}>
-            <DonutChartCard
-              title="Theo chi nhánh"
-              subtitle="Tỷ trọng doanh thu từng cửa hàng"
-              slices={branchSlices}
-              centerLabel="Chi nhánh"
-              formatDetailValue={formatVnd}
-            />
-          </div>
-
           {/* Biểu đồ 3: Đường doanh thu / số đơn theo giờ */}
           <div className={cardWidthClass}>
             <HourlyLineChartCard points={hourlyPoints} />
           </div>
 
-          {/* Biểu đồ 4: Doanh thu theo nhân viên */}
-          <div className={cardWidthClass}>
-            <DonutChartCard
-              title="Theo nhân viên"
-              subtitle="Doanh số & số đơn từng bạn"
-              slices={staffSlices}
-              centerLabel="Nhân viên"
-              formatDetailValue={formatVnd}
-            />
-          </div>
-
-          {/* Biểu đồ 5: Doanh thu theo ngành hàng */}
-          <div className={cardWidthClass}>
-            <DonutChartCard
-              title="Theo ngành hàng"
-              subtitle="Nhóm món đóng góp doanh thu"
-              slices={categorySlices}
-              centerLabel="Ngành hàng"
-              formatDetailValue={formatVnd}
-            />
-          </div>
-
-          {/* Biểu đồ 6: Hình thức thanh toán */}
+          {/* Biểu đồ 4: Hình thức thanh toán */}
           <div className={cardWidthClass}>
             <DonutChartCard
               title="Hình thức thanh toán"
@@ -780,7 +678,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         {/* Chấm chỉ báo slide */}
         <div className="flex items-center justify-center gap-1.5 pt-1">
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          {[0, 1, 2, 3].map((i) => (
             <button
               key={i}
               type="button"
@@ -794,27 +692,27 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       </div>
 
-      {/* 4. Cẩm nang vận hành & Máy tính điểm hòa vốn (gộp từ tab Cẩm nang cũ) */}
-      <div className="pt-3 mt-1 border-t border-[#E5E0D7] space-y-3">
-        <div className="flex items-center gap-2 px-0.5">
-          <span className="w-7 h-7 rounded-xl bg-[#14110E] text-[#F3CF6B] flex items-center justify-center shrink-0">
+      {/* 4. Lối tắt gọn mở Cẩm nang vận hành & Máy tính điểm hòa vốn */}
+      <button
+        type="button"
+        onClick={onOpenPlaybook}
+        className="w-full rounded-2xl bg-white border border-[#E5E0D7] hover:border-[#D4AF37] px-3.5 py-3 flex items-center justify-between gap-2.5 text-left transition-colors"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-xl bg-[#14110E] text-[#F3CF6B] flex items-center justify-center shrink-0">
             <BookOpen className="w-4 h-4" />
           </span>
-          <div>
-            <h2 className="text-[15px] font-black text-[#1E1B18] leading-tight">
+          <div className="min-w-0">
+            <div className="text-[13px] font-bold text-[#1E1B18] leading-tight">
               Cẩm nang vận hành &amp; Điểm hòa vốn
-            </h2>
-            <p className="text-[11px] text-[#8C8276]">
-              Phương pháp tính giá vốn, mẹo chống thất thoát và dự phóng lợi nhuận
-            </p>
+            </div>
+            <div className="text-[11px] text-[#8C8276] truncate">
+              Mở khi cần tính điểm hòa vốn hoặc xem công thức Food Cost
+            </div>
           </div>
         </div>
-        <PlaybookView
-          activeModel={model}
-          isMobileLayout={isMobileLayout}
-          onSwitchModel={onSwitchModel}
-        />
-      </div>
+        <ArrowRight className="w-4 h-4 text-[#8C8276] shrink-0" />
+      </button>
     </div>
   );
 };

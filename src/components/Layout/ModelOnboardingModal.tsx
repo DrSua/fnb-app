@@ -23,21 +23,21 @@ export const ModelOnboardingModal: React.FC<ModelOnboardingModalProps> = ({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[65] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-[65] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-6 overflow-y-auto overflow-x-hidden">
       <div
         className={`bg-[#F7F5F0] w-full ${
-          isMobileLayout ? 'max-w-[430px] max-h-[92vh]' : 'max-w-5xl max-h-[94vh]'
+          isMobileLayout ? 'max-w-[calc(100vw-16px)] sm:max-w-[430px] max-h-[92vh]' : 'max-w-5xl max-h-[94vh]'
         } rounded-2xl shadow-2xl border border-[#E5E0D7] overflow-hidden my-auto flex flex-col`}
       >
         {/* Header */}
-        <div className={`bg-[#14110E] text-white ${isMobileLayout ? 'px-4 py-3.5' : 'px-6 py-5'} flex items-start justify-between gap-3 shrink-0`}>
-          <div className="flex items-start gap-3">
+        <div className={`bg-[#14110E] text-white ${isMobileLayout ? 'px-3.5 py-3' : 'px-6 py-5'} flex items-start justify-between gap-2.5 shrink-0`}>
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <img
               src="./icon-192.png"
               alt="FnB App"
-              className="w-10 h-10 rounded-xl ring-1 ring-[#D4AF37]/45 shadow-md shadow-[#D4AF37]/20 shrink-0 object-cover mt-0.5"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl ring-1 ring-[#D4AF37]/45 shadow-md shadow-[#D4AF37]/20 shrink-0 object-cover mt-0.5"
             />
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/45 text-[#F3CF6B] text-[10.5px] font-semibold mb-1.5">
                 <Sparkles className="w-3 h-3" />
                 Chọn mô hình kinh doanh ({BUSINESS_MODELS.length} mô hình)
@@ -74,7 +74,7 @@ export const ModelOnboardingModal: React.FC<ModelOnboardingModalProps> = ({
             return (
               <div
                 key={m.id}
-                className={`rounded-2xl bg-white border p-4 flex flex-col transition-all hover:shadow-lg hover:-translate-y-0.5 ${
+                className={`rounded-2xl bg-white border p-3.5 sm:p-4 flex flex-col min-w-0 overflow-hidden transition-all hover:shadow-lg ${
                   isSelected
                     ? 'border-[#D95D39] ring-2 ring-[#D95D39]/20'
                     : 'border-[#E5E0D7] hover:border-[#D95D39]/60'

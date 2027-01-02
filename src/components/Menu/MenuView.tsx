@@ -77,7 +77,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
               setEditingItem(null);
               setEditorOpen(true);
             }}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12.5px] font-medium shrink-0 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[13px] font-bold shrink-0 whitespace-nowrap"
           >
             <Plus className="w-4 h-4" /> Thêm món
           </button>
@@ -142,7 +142,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     setEditorOpen(true);
                   }}
                 >
-                  <div className="font-semibold text-[13.5px] text-[#1E1B18] leading-snug truncate">
+                  <div className="font-bold text-[14.5px] text-[#1E1B18] leading-snug truncate">
                     {item.name}
                   </div>
                   <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-0.5 text-[11px] tabular-nums">

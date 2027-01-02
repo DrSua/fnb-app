@@ -155,6 +155,7 @@ export const POSView: React.FC<POSViewProps> = ({
   const [qrManagerOpen, setQrManagerOpen] = useState<boolean>(false);
   const [qrRequestsOpen, setQrRequestsOpen] = useState<boolean>(false);
   const [tableConfigOpen, setTableConfigOpen] = useState<boolean>(false);
+  const [toolsOpen, setToolsOpen] = useState<boolean>(false);
   const [previewQrTableId, setPreviewQrTableId] = useState<string | null>(null);
   const [previewOrderCode, setPreviewOrderCode] = useState<string>('');
   const [mobileCartOpen, setMobileCartOpen] = useState<boolean>(false);
@@ -873,77 +874,118 @@ export const POSView: React.FC<POSViewProps> = ({
           </div>
         )}
 
-        {/* Hàng công cụ nhanh (gọn 1 dòng vuốt ngang trên ĐT) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={onOpenDeliveryPartners}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white border border-[#D4AF37]/50 text-[#7D4D06] whitespace-nowrap shrink-0"
-          >
-            <Link2 className="w-3.5 h-3.5" /> Liên kết App
-          </button>
-          <button
-            type="button"
-            onClick={() => setTableConfigOpen(true)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 ${
-              showTableMap
-                ? 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/30'
-                : 'bg-white text-[#665E55] border-[#E5E0D7]'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" /> Sơ đồ bàn: {showTableMap ? 'Bật' : 'Tắt'}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenBuffetConfig}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 ${
-              isBuffet
-                ? 'bg-[#14110E] text-[#F3CF6B] border border-[#D4AF37]/50'
-                : 'bg-[#FAF6EA] text-[#7D4D06] border border-[#D4AF37]/40'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" /> Combo Buffet
-          </button>
-          {isBuffet && (
+        {/* Hàng công cụ gọn: chỉ giữ nút hay bấm + 1 menu Tiện ích */}
+        <div className="relative">
+          <div className="flex items-center gap-1.5">
+            {isBuffet && (
+              <button
+                type="button"
+                onClick={onOpenTrayOut}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold bg-[#D95D39] text-white whitespace-nowrap shrink-0"
+              >
+                <PackageMinus className="w-4 h-4" /> Xuất quầy
+              </button>
+            )}
+            {pendingQrCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setQrRequestsOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold bg-[#FDEAEA] text-[#C93B3B] border border-[#C93B3B]/40 animate-pulse whitespace-nowrap shrink-0"
+              >
+                <BellRing className="w-4 h-4" /> Đơn QR ({pendingQrCount})
+              </button>
+            )}
             <button
               type="button"
-              onClick={onOpenTrayOut}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-[#D95D39] text-white whitespace-nowrap shrink-0"
-            >
-              <PackageMinus className="w-3.5 h-3.5" /> Xuất quầy
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setQrManagerOpen(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white border border-[#E5E0D7] text-[#1E1B18] whitespace-nowrap shrink-0"
-          >
-            <QrCode className="w-3.5 h-3.5" /> QR bàn
-          </button>
-          <button
-            type="button"
-            onClick={() => setQrRequestsOpen(true)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 ${
-              pendingQrCount > 0
-                ? 'bg-[#FDEAEA] text-[#C93B3B] border-[#C93B3B]/40 animate-pulse'
-                : 'bg-white text-[#665E55] border-[#E5E0D7]'
-            }`}
-          >
-            <BellRing className="w-3.5 h-3.5" /> Đơn QR ({pendingQrCount})
-          </button>
-          {canViewCost && (
-            <button
-              type="button"
-              onClick={() => setShowCostInfo((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border whitespace-nowrap shrink-0 ${
-                showCostInfo
-                  ? 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/30'
-                  : 'bg-white text-[#665E55] border-[#E5E0D7]'
+              onClick={() => setToolsOpen((v) => !v)}
+              className={`ml-auto inline-flex items-center gap-1 px-3 py-2 rounded-xl text-[12px] font-bold border whitespace-nowrap shrink-0 transition-colors ${
+                toolsOpen
+                  ? 'bg-[#14110E] text-[#F3CF6B] border-[#14110E]'
+                  : 'bg-white text-[#1E1B18] border-[#E5E0D7] hover:border-[#D4AF37]'
               }`}
             >
-              {showCostInfo ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              {showCostInfo ? 'Vốn' : 'Ẩn vốn'}
+              Tiện ích {toolsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
+          </div>
+
+          {toolsOpen && (
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5 bg-white rounded-2xl border border-[#E5E0D7] p-2 shadow-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  setToolsOpen(false);
+                  setTableConfigOpen(true);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11.5px] font-bold border ${
+                  showTableMap
+                    ? 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/30'
+                    : 'bg-[#FAF8F5] text-[#665E55] border-[#E5E0D7]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5 shrink-0" /> Sơ đồ bàn: {showTableMap ? 'Bật' : 'Tắt'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolsOpen(false);
+                  onOpenBuffetConfig();
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11.5px] font-bold border ${
+                  isBuffet
+                    ? 'bg-[#14110E] text-[#F3CF6B] border-[#D4AF37]/50'
+                    : 'bg-[#FAF6EA] text-[#7D4D06] border-[#D4AF37]/40'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" /> Combo Buffet
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolsOpen(false);
+                  setQrManagerOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11.5px] font-bold bg-[#FAF8F5] border border-[#E5E0D7] text-[#1E1B18]"
+              >
+                <QrCode className="w-3.5 h-3.5 shrink-0" /> Mã QR bàn
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolsOpen(false);
+                  setQrRequestsOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11.5px] font-bold bg-[#FAF8F5] border border-[#E5E0D7] text-[#1E1B18]"
+              >
+                <BellRing className="w-3.5 h-3.5 shrink-0" /> Đơn QR ({pendingQrCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolsOpen(false);
+                  onOpenDeliveryPartners();
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11.5px] font-bold bg-[#FAF8F5] border border-[#E5E0D7] text-[#7D4D06]"
+              >
+                <Link2 className="w-3.5 h-3.5 shrink-0" /> Liên kết App
+              </button>
+              {canViewCost && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCostInfo((v) => !v);
+                    setToolsOpen(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11.5px] font-bold border ${
+                    showCostInfo
+                      ? 'bg-[#E6F4EE] text-[#1F7A5A] border-[#1F7A5A]/30'
+                      : 'bg-[#FAF8F5] text-[#665E55] border-[#E5E0D7]'
+                  }`}
+                >
+                  {showCostInfo ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 shrink-0" />}
+                  {showCostInfo ? 'Đang hiện vốn' : 'Đang ẩn vốn'}
+                </button>
+              )}
+            </div>
           )}
         </div>
 
@@ -1088,20 +1130,20 @@ export const POSView: React.FC<POSViewProps> = ({
           </div>
         )}
 
-        {/* 3. Ba dòng gợi ý sản phẩm chủ lực (dấu − / + trực tiếp) */}
+        {/* 3. Ba dòng gợi ý sản phẩm chủ lực (chữ & nút − / + lớn dễ bấm giờ cao điểm) */}
         {flagshipItems.length > 0 && (
           <div className="bg-white rounded-2xl border border-[#E5E0D7] divide-y divide-[#F2EFE9] shadow-sm overflow-hidden">
             {flagshipItems.map((item) => {
               const qty = getQtyInCart(item.id);
               return (
-                <div key={item.id} className="px-3 py-2.5 flex items-center justify-between gap-2">
+                <div key={item.id} className="px-3 py-3 flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <MenuItemThumb item={item} className="w-9 h-9 rounded-xl bg-[#FCF5DE] border border-[#D4AF37]/30 text-lg" />
+                    <MenuItemThumb item={item} className="w-11 h-11 rounded-xl bg-[#FCF5DE] border border-[#D4AF37]/30 text-xl" />
                     <div className="min-w-0">
-                      <div className="font-extrabold text-[13px] text-[#1E1B18] leading-snug truncate">
+                      <div className="font-bold text-[15px] text-[#1E1B18] leading-snug line-clamp-2">
                         {item.name}
                       </div>
-                      <div className="text-[11.5px] font-black text-[#D95D39] tabular-nums">
+                      <div className="text-[14px] font-black text-[#D95D39] tabular-nums mt-0.5">
                         {formatCompactVnd(item.price)}
                       </div>
                     </div>
@@ -1111,21 +1153,21 @@ export const POSView: React.FC<POSViewProps> = ({
                       type="button"
                       disabled={qty === 0}
                       onClick={() => handleDecrementItem(item.id)}
-                      className="w-8 h-8 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] disabled:opacity-35 flex items-center justify-center font-bold"
+                      className="w-11 h-11 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] disabled:opacity-35 flex items-center justify-center font-bold active:scale-95 transition-transform"
                       aria-label={`Giảm ${item.name}`}
                     >
-                      <Minus className="w-3.5 h-3.5" />
+                      <Minus className="w-5 h-5" />
                     </button>
-                    <span className="w-6 text-center font-black text-[14px] text-[#1E1B18] tabular-nums">
+                    <span className="w-7 text-center font-black text-[16px] text-[#1E1B18] tabular-nums">
                       {qty}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleIncrementItem(item)}
-                      className="w-8 h-8 rounded-xl bg-[#14110E] text-[#F3CF6B] flex items-center justify-center font-bold active:scale-95 transition-transform"
+                      className="w-11 h-11 rounded-xl bg-[#14110E] text-[#F3CF6B] flex items-center justify-center font-bold active:scale-95 transition-transform"
                       aria-label={`Thêm ${item.name}`}
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="w-5 h-5" />
                     </button>
                   </div>
                 </div>
@@ -1134,31 +1176,31 @@ export const POSView: React.FC<POSViewProps> = ({
           </div>
         )}
 
-        {/* Thanh hành động ngay dưới 3 dòng chủ lực: Thanh toán ngay / Lưu vào bàn */}
+        {/* Thanh hành động chính to rõ ngay dưới 3 dòng chủ lực */}
         {cart.length > 0 && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-12 gap-2">
             <button
               type="button"
               onClick={openCheckout}
-              className="py-2.5 px-3 rounded-2xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12.5px] font-extrabold shadow-md shadow-[#D95D39]/20"
+              className="col-span-8 py-3.5 px-3 rounded-2xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[15px] font-black shadow-md shadow-[#D95D39]/25 active:scale-[0.99] transition-all"
             >
-              Thanh toán ngay ({formatCompactVnd(financials.finalTotal)})
+              Thanh toán ({formatCompactVnd(financials.finalTotal)})
             </button>
             {hasTables ? (
               <button
                 type="button"
                 onClick={handleSaveToTable}
-                className="py-2.5 px-3 rounded-2xl bg-[#14110E] text-[#F3CF6B] border border-[#D4AF37]/45 text-[12.5px] font-extrabold"
+                className="col-span-4 py-3.5 px-2 rounded-2xl bg-[#14110E] text-[#F3CF6B] border border-[#D4AF37]/45 text-[12.5px] font-bold"
               >
-                {activeTable ? `Lưu vào ${activeTable.name}` : 'Lưu chọn số bàn'}
+                {activeTable ? `Lưu ${activeTable.name}` : 'Lưu bàn'}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => setMobileCartOpen(true)}
-                className="py-2.5 px-3 rounded-2xl bg-[#14110E] text-[#F3CF6B] text-[12.5px] font-extrabold"
+                className="col-span-4 py-3.5 px-2 rounded-2xl bg-[#14110E] text-[#F3CF6B] text-[13px] font-bold"
               >
-                Xem đơn ({totalCartItems})
+                Đơn ({totalCartItems})
               </button>
             )}
           </div>
@@ -1383,8 +1425,8 @@ export const POSView: React.FC<POSViewProps> = ({
         </aside>
       )}
 
-      {/* Thanh giỏ hàng nổi Mobile */}
-      {isMobileLayout && (cart.length > 0 || activeTable) && (
+      {/* Thanh giỏ hàng nổi Mobile (chỉ hiện khi mở thực đơn hoặc có bàn để tránh trùng nút Thanh toán phía trên) */}
+      {isMobileLayout && (cart.length > 0 || activeTable) && (fullMenuOpen || hasTables) && (
         <div className="sticky bottom-2 z-30 pt-1">
           <button
             type="button"

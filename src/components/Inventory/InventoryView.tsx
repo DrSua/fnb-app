@@ -5,6 +5,7 @@ import {
   Download,
   Edit2,
   History,
+  MoreHorizontal,
   PackageMinus,
   PackagePlus,
   Plus,
@@ -54,7 +55,7 @@ interface InventoryViewProps {
   onCommitStocktake: (actualCounts: Record<string, number>, note: string) => void;
 }
 
-type InvTab = 'stock' | 'stock_in' | 'stocktake' | 'history';
+type InvTab = 'stock' | 'stocktake' | 'history';
 
 const CATEGORY_LABELS: Record<Ingredient['category'], string> = {
   fresh: 'Tươi sống',
@@ -84,6 +85,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const isBuffet = isBuffetServiceActive(state);
   const isTrayIssueMode = isBuffet && getEffectiveBuffetCostingMode(state) === 'tray_issue';
   const [filterCat, setFilterCat] = useState<string>('all');
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'stock_in' | 'tray_out' | 'sale_deduct'>('all');
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [stockInOpen, setStockInOpen] = useState(false);
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
   const [labelIngredient, setLabelIngredient] = useState<Ingredient | null>(null);
@@ -153,10 +156,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     [state.orders]
   );
 
-  const stockInHistory = useMemo(
-    () => state.stockMovements.filter((m) => m.type === 'stock_in'),
-    [state.stockMovements]
-  );
+  const filteredMovements = useMemo(() => {
+    if (historyFilter === 'all') return state.stockMovements;
+    return state.stockMovements.filter((m) => m.type === historyFilter);
+  }, [state.stockMovements, historyFilter]);
 
   const handleSpoilagePrompt = (ing: Ingredient) => {
     const input = window.prompt(
@@ -213,23 +216,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       </div>
 
-      {/* Thanh điều hướng con + Nút thao tác nhanh */}
-      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-3 flex flex-wrap items-center justify-between gap-2.5">
-        <div className={isMobileLayout ? 'flex gap-1.5 overflow-x-auto no-scrollbar w-full pb-0.5' : 'flex flex-wrap gap-1.5'}>
+      {/* Thanh điều hướng con gọn (3 tab) + 2 nút lớn & menu ⋯ */}
+      <div className="bg-white rounded-2xl border border-[#E5E0D7] p-2.5 space-y-2">
+        <div className="grid grid-cols-3 gap-1.5 bg-[#F7F5F0] p-1 rounded-xl border border-[#EFECE6]">
           {[
-            { id: 'stock' as InvTab, label: isMobileLayout ? 'Tồn kho' : 'Tồn kho hiện tại' },
-            { id: 'stock_in' as InvTab, label: isMobileLayout ? 'Lịch sử nhập' : 'Lịch sử nhập (MAC)' },
-            { id: 'stocktake' as InvTab, label: isMobileLayout ? 'Kiểm kê' : 'Kiểm kê cuối ca', icon: ClipboardCheck },
-            { id: 'history' as InvTab, label: isMobileLayout ? 'Xuất – Nhập' : 'Thẻ kho Xuất – Nhập', icon: History },
+            { id: 'stock' as InvTab, label: 'Tồn kho' },
+            { id: 'stocktake' as InvTab, label: 'Kiểm kê', icon: ClipboardCheck },
+            { id: 'history' as InvTab, label: 'Lịch sử', icon: History },
           ].map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-3 py-2 rounded-xl text-[12px] font-bold transition-colors whitespace-nowrap shrink-0 ${
+              className={`py-2 px-2 rounded-lg text-[12.5px] font-bold transition-colors whitespace-nowrap ${
                 tab === t.id
-                  ? 'bg-[#1E1B18] text-white'
-                  : 'bg-[#F7F5F0] text-[#665E55] hover:bg-[#EFECE6] hover:text-[#1E1B18]'
+                  ? 'bg-[#1E1B18] text-[#F3CF6B]'
+                  : 'text-[#665E55] hover:text-[#1E1B18]'
               }`}
             >
               {t.label}
@@ -237,62 +239,77 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => exportInventoryToCsv(state.ingredients, state.modelId)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E5E0D7] text-[12px] font-semibold text-[#1E1B18] hover:bg-[#F7F5F0]"
-          >
-            <Download className="w-4 h-4" />
-            Xuất Excel
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditIng(null);
-              setIngModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EFECE6] hover:bg-[#e3ddd2] text-[#1E1B18] text-[12px] font-bold"
-          >
-            <Plus className="w-4 h-4" />
-            Thêm nguyên liệu
-          </button>
+        <div className="relative flex items-center gap-2">
           {isBuffet && (
             <button
               type="button"
               onClick={onOpenTrayOut}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E1B18] hover:bg-[#38332E] text-white text-[12px] font-bold"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#1E1B18] hover:bg-[#38332E] text-white text-[13px] font-bold whitespace-nowrap"
             >
               <PackageMinus className="w-4 h-4 text-[#FF8A65]" />
-              Quét xuất quầy
+              Xuất quầy
             </button>
           )}
           <button
             type="button"
             onClick={() => setBarcodeModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[12px] font-bold"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#D95D39] hover:bg-[#BF4A27] text-white text-[13px] font-bold whitespace-nowrap"
           >
             <ScanBarcode className="w-4 h-4" />
-            Quét mã nhập hàng
+            Nhập hàng
           </button>
           <button
             type="button"
-            onClick={() => {
-              setStockInTargetId(null);
-              setStockInOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1F7A5A] hover:bg-[#176147] text-white text-[12px] font-bold"
+            onClick={() => setMoreMenuOpen((v) => !v)}
+            className="p-2.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D7] text-[#1E1B18] shrink-0"
+            aria-label="Thao tác kho khác"
           >
-            <PackagePlus className="w-4 h-4" />
-            Nhập tay
+            <MoreHorizontal className="w-5 h-5" />
           </button>
         </div>
+
+        {moreMenuOpen && (
+          <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-[#EFECE6]">
+            <button
+              type="button"
+              onClick={() => {
+                setMoreMenuOpen(false);
+                setStockInTargetId(null);
+                setStockInOpen(true);
+              }}
+              className="flex flex-col items-center gap-1 px-2 py-2 rounded-xl bg-[#E6F4EE] text-[#1F7A5A] text-[11px] font-bold"
+            >
+              <PackagePlus className="w-4 h-4" /> Nhập tay
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMoreMenuOpen(false);
+                setEditIng(null);
+                setIngModalOpen(true);
+              }}
+              className="flex flex-col items-center gap-1 px-2 py-2 rounded-xl bg-[#EFECE6] text-[#1E1B18] text-[11px] font-bold"
+            >
+              <Plus className="w-4 h-4" /> Thêm NL
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMoreMenuOpen(false);
+                exportInventoryToCsv(state.ingredients, state.modelId);
+              }}
+              className="flex flex-col items-center gap-1 px-2 py-2 rounded-xl bg-[#FAF8F5] border border-[#E5E0D7] text-[#1E1B18] text-[11px] font-bold"
+            >
+              <Download className="w-4 h-4" /> Xuất Excel
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Tab 1: Tồn kho hiện tại */}
       {tab === 'stock' && (
         <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
-          <div className="p-3.5 border-b border-[#EFECE6] flex flex-wrap gap-1.5">
+          <div className="p-2.5 border-b border-[#EFECE6] flex gap-1.5 overflow-x-auto no-scrollbar">
             {[
               { id: 'all', label: `Tất cả (${state.ingredients.length})` },
               { id: 'low', label: `Sắp hết (${lowStockItems.length})` },
@@ -305,7 +322,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setFilterCat(f.id)}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-bold border transition-colors ${
+                className={`px-3 py-1 rounded-full text-[11.5px] font-bold border transition-colors whitespace-nowrap shrink-0 ${
                   filterCat === f.id
                     ? 'bg-[#D95D39] text-white border-[#D95D39]'
                     : 'bg-white text-[#665E55] border-[#E5E0D7] hover:bg-[#F7F5F0]'
@@ -578,72 +595,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
-      {/* Tab 2: Lịch sử nhập kho */}
-      {tab === 'stock_in' && (
-        <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
-          <div className="p-4 border-b border-[#EFECE6] flex items-center justify-between">
-            <div>
-              <h3 className="font-extrabold text-[15px] text-[#1E1B18]">Các phiếu nhập hàng gần đây (MAC)</h3>
-              <p className="text-[12px] text-[#665E55]">
-                Mỗi lần nhập, giá vốn bình quân được tính lại tự động để báo cáo lãi/lỗ không bị sai lệch khi giá thị trường biến động.
-              </p>
-            </div>
-          </div>
-          {stockInHistory.length === 0 ? (
-            <div className="p-10 text-center text-[#8C8276] text-[13px]">
-              Chưa có phiếu nhập mới trong phiên này. Bấm nút <strong>&ldquo;Nhập kho mới&rdquo;</strong> để thử nghiệm cập nhật giá vốn MAC trực tiếp.
-            </div>
-          ) : (
-            <>
-              <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
-                {stockInHistory.map((m) => (
-                  <div key={m.id} className="p-3 space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-bold text-[13px] text-[#1E1B18] min-w-0 flex-1">{m.ingredientName}</span>
-                      <span className="font-extrabold text-[13px] text-[#1F7A5A] tabular-nums shrink-0">
-                        +{formatNumber(m.qtyChange, 0)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                      <span className="text-[#8C8276]">{formatDateTime(m.createdAt)}</span>
-                      <span className="font-bold text-[#1E1B18] tabular-nums">{formatVnd(m.totalValue)}</span>
-                    </div>
-                    {m.note && <div className="text-[11px] text-[#665E55] leading-snug">{m.note}</div>}
-                  </div>
-                ))}
-              </div>
-              <div className={isMobileLayout ? 'hidden' : 'hidden md:block overflow-x-auto'}>
-                <table className="w-full text-left text-[13px]">
-                <thead className="bg-[#FAF8F5] text-[#665E55] text-[11.5px] uppercase border-b border-[#E5E0D7]">
-                  <tr>
-                    <th className="py-3 px-4">Thời gian</th>
-                    <th className="py-3 px-3">Nguyên liệu</th>
-                    <th className="py-3 px-3 text-right">Số lượng nhập</th>
-                    <th className="py-3 px-3 text-right">Giá trị nhập</th>
-                    <th className="py-3 px-4">Ghi chú</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F2EFE9]">
-                  {stockInHistory.map((m) => (
-                    <tr key={m.id}>
-                      <td className="py-3 px-4 text-[12px] text-[#665E55]">{formatDateTime(m.createdAt)}</td>
-                      <td className="py-3 px-3 font-bold text-[#1E1B18]">{m.ingredientName}</td>
-                      <td className="py-3 px-3 text-right font-bold text-[#1F7A5A] tabular-nums">
-                        +{formatNumber(m.qtyChange, 0)}
-                      </td>
-                      <td className="py-3 px-3 text-right font-bold tabular-nums">{formatVnd(m.totalValue)}</td>
-                      <td className="py-3 px-4 text-[12px] text-[#665E55]">{m.note || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Tab 3: Kiểm kê & Chốt hao hụt cuối ca */}
+      {/* Tab 2: Kiểm kê & Chốt hao hụt cuối ca */}
       {tab === 'stocktake' && (
         <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
           <div className="p-4 border-b border-[#EFECE6] bg-[#FAF8F5] flex flex-wrap items-center justify-between gap-3">
@@ -892,11 +844,32 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
-      {/* Tab 4: Lịch sử Xuất - Nhập */}
+      {/* Tab 3: Lịch sử Xuất - Nhập (gộp cả Lịch sử nhập MAC với bộ lọc nhanh) */}
       {tab === 'history' && (
         <div className="bg-white rounded-2xl border border-[#E5E0D7] overflow-hidden">
+          <div className="p-2.5 border-b border-[#EFECE6] flex gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'all', label: 'Tất cả' },
+              { id: 'stock_in', label: 'Nhập kho' },
+              { id: 'tray_out', label: 'Xuất quầy' },
+              { id: 'sale_deduct', label: 'Xuất bán' },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setHistoryFilter(f.id as typeof historyFilter)}
+                className={`px-3 py-1 rounded-full text-[11.5px] font-bold border whitespace-nowrap shrink-0 ${
+                  historyFilter === f.id
+                    ? 'bg-[#D95D39] text-white border-[#D95D39]'
+                    : 'bg-white text-[#665E55] border-[#E5E0D7]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           <div className={isMobileLayout ? 'divide-y divide-[#EFECE6]' : 'md:hidden divide-y divide-[#EFECE6]'}>
-            {state.stockMovements.slice(0, 60).map((m) => {
+            {filteredMovements.slice(0, 60).map((m) => {
               const badgeMap: Record<typeof m.type, { label: string; cls: string }> = {
                 stock_in: { label: 'Nhập kho', cls: 'bg-[#E6F4EE] text-[#1F7A5A]' },
                 tray_out: { label: 'Xuất quầy Buffet', cls: 'bg-[#FDEEE9] text-[#D95D39]' },
@@ -946,7 +919,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2EFE9]">
-                {state.stockMovements.slice(0, 60).map((m) => {
+                {filteredMovements.slice(0, 60).map((m) => {
                   const badgeMap: Record<typeof m.type, { label: string; cls: string }> = {
                     stock_in: { label: 'Nhập kho', cls: 'bg-[#E6F4EE] text-[#1F7A5A]' },
                     tray_out: { label: 'Xuất quầy Buffet', cls: 'bg-[#FDEEE9] text-[#D95D39]' },
